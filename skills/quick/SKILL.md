@@ -6,6 +6,7 @@ metadata:
   source: https://github.com/ayghri/i-have-adhd (skills/i-have-adhd — the ten rules)
   license: MIT
   pinned: "2026-08-22 — upstream commit b42a45a068. Mode 1 adapts the upstream's ten rules; the three-mode wrapper is original. Re-diff upstream before updating."
+  adapted_by: "DevTribe Labs, MIT. https://github.com/DevTribeLabs/devtribe-skills"
 ---
 
 # Quick — Fast Answers, Zero Padding
@@ -87,3 +88,7 @@ User: `/quick 3 what changed`
 2. **Two skills added** — /quick and /bottom-line are installed.
 3. **Restart needed** — Claude Code reads the style at launch, so it is not live yet.
 ```
+
+---
+
+*`quick` from [DevTribe Skills](https://github.com/DevTribeLabs/devtribe-skills), adapted from [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd). MIT. Upstream notice in `THIRD_PARTY_NOTICES.md`.*

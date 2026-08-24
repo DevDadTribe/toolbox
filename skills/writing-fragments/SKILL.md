@@ -6,6 +6,7 @@ metadata:
   source: https://github.com/mattpocock/skills (skills/in-progress/writing-fragments)
   license: MIT
   pinned: "2026-08-22 — upstream commit 5b15a47f2d; upstream lives in an 'in-progress' folder that can change or vanish without warning, so this copy is the version we use. Copied with minimal edits. Re-diff upstream before updating."
+  adapted_by: "DevTribe Labs, MIT. https://github.com/DevTribeLabs/devtribe-skills"
 ---
 
 <what-to-do>
@@ -81,3 +82,7 @@ Before every write: re-read the file from disk. The user may have edited, reorde
 The user can say "cut the last one", "rewrite that one sharper", "merge those two" at any time. Treat those as first-class instructions.
 
 </supporting-info>
+
+---
+
+*`writing-fragments` from [DevTribe Skills](https://github.com/DevTribeLabs/devtribe-skills), adapted from [mattpocock/skills](https://github.com/mattpocock/skills). MIT. Upstream notice in `THIRD_PARTY_NOTICES.md`.*

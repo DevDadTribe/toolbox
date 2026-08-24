@@ -1,6 +1,10 @@
 ---
 name: answer-first
 description: Consolidated, answer-first replies — no narration chatter, no self-revision, receipts required
+metadata:
+  license: MIT
+  copyright: "2026 DevTribe Labs"
+  homepage: https://github.com/DevTribeLabs/devtribe-skills
 ---
 
 # Answer First — Response Discipline
@@ -39,3 +43,7 @@ This governs prose style only — it never overrides the project's own process r
   it in one explicit line.
 - Restate unchanged plans, narrate options you will not pursue, or pad with caveats that
   don't change the user's decision.
+
+---
+
+*`answer-first` from [DevTribe Skills](https://github.com/DevTribeLabs/devtribe-skills). MIT (c) 2026 DevTribe Labs.*

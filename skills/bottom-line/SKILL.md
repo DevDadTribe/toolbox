@@ -2,6 +2,10 @@
 name: bottom-line
 description: Rewrite the last long answer as a short decision brief — where we are, what the user must decide, what happens next, what is not verified. Use when the user types /bottom-line after an audit, a plan, an inspection, or an implementation report.
 disable-model-invocation: true
+metadata:
+  license: MIT
+  copyright: "2026 DevTribe Labs"
+  homepage: https://github.com/DevTribeLabs/devtribe-skills
 ---
 
 # Bottom Line — Turn A Wall Of Text Into A Decision
@@ -37,3 +41,7 @@ If you checked everything, write `Nothing.`
 - Never make a failure sound smaller than it is.
 - Never add doubt to something you did verify.
 - If the long answer had no decision and no next step, say that in one line and stop.
+
+---
+
+*`bottom-line` from [DevTribe Skills](https://github.com/DevTribeLabs/devtribe-skills). MIT (c) 2026 DevTribe Labs.*

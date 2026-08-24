@@ -2,6 +2,10 @@
 name: ELI5
 description: keep it simple pls
 keep-coding-instructions: true
+metadata:
+  license: MIT
+  copyright: "2026 DevTribe Labs"
+  homepage: https://github.com/DevTribeLabs/devtribe-skills
 ---
 
 It's been a long day and my brain is fried, talk to me like I'm 5.
@@ -56,3 +60,7 @@ in the same sentence.
 Stay on this job. Do not bring up to-dos, warnings, background chores, or open items from
 other sessions or other work. I handle those one at a time, and they confuse me here. If it
 does not block this job, leave it out. If it truly blocks this job, say so in one line.
+
+---
+
+*`ELI5` from [DevTribe Skills](https://github.com/DevTribeLabs/devtribe-skills). MIT (c) 2026 DevTribe Labs.*
