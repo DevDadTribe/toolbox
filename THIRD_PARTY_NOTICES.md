@@ -1,0 +1,74 @@
+# Third-party notices
+
+Parts of this pack are derived from other people's open-source work. Each upstream is MIT
+licensed, and MIT lets us redistribute only if the original copyright notice and licence text
+travel with the copy. They do, below. Every derived file also names its upstream, licence, and
+pinned commit in its own frontmatter (`metadata.source` / `metadata.license` / `metadata.pinned`).
+
+| Upstream | Files in this pack | Relationship |
+|---|---|---|
+| [mattpocock/skills](https://github.com/mattpocock/skills) @ `5b15a47f2d` (2026-08-21) — `skills/productivity/grilling` | `skills/grilling/SKILL.md` | adapted and expanded |
+| [mattpocock/skills](https://github.com/mattpocock/skills) @ `5b15a47f2d` (2026-08-21) — `skills/in-progress/writing-fragments` | `skills/writing-fragments/SKILL.md` | copied with minimal edits |
+| [mattpocock/skills](https://github.com/mattpocock/skills) @ `5b15a47f2d` (2026-08-21) — `skills/in-progress/writing-shape` | `skills/writing-shape/SKILL.md` | copied with minimal edits |
+| [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) @ `b42a45a068` (2026-08-21) — `skills/i-have-adhd` | `skills/quick/SKILL.md` (Mode 1 rules) | principles adapted |
+
+Everything else in this repository (`grill`, `bottom-line`, both output styles, tests, manifests)
+is original work by DevTribe Labs, released under the MIT licence in `LICENSE`.
+
+---
+
+## mattpocock/skills
+
+Source: https://github.com/mattpocock/skills
+
+```
+MIT License
+
+Copyright (c) 2026 Matt Pocock
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## ayghri/i-have-adhd
+
+Source: https://github.com/ayghri/i-have-adhd
+
+```
+MIT License
+
+Copyright (c) 2026 Ayoub Ghriss
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

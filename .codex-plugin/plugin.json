@@ -1,0 +1,39 @@
+{
+  "name": "devtribe-skills",
+  "version": "0.1.0",
+  "description": "Interview-before-you-build, plain-English answers, and a two-phase writing workflow for Claude Code and Codex. Pure Markdown: no accounts, no keys, no network calls.",
+  "author": {
+    "name": "DevTribe Labs",
+    "url": "https://devtribe.ai"
+  },
+  "homepage": "https://github.com/DevTribeLabs/devtribe-skills",
+  "repository": "https://github.com/DevTribeLabs/devtribe-skills",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "grilling",
+    "planning",
+    "writing",
+    "output-style",
+    "eli5",
+    "productivity"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "DevTribe Skills",
+    "shortDescription": "Grill before you build, answer in plain English, write in two phases",
+    "longDescription": "Six Markdown skills: grilling interviews you before building and stops when nothing is silently assumed; grill is its typed entry; quick gives fast answers with zero padding; bottom-line turns a long answer into a 15-line decision brief; writing-fragments and writing-shape run a two-phase writing workflow. No accounts, no keys, no network calls.",
+    "developerName": "DevTribe Labs",
+    "category": "Productivity",
+    "capabilities": [
+      "Instructions"
+    ],
+    "websiteURL": "https://devtribe.ai",
+    "defaultPrompt": [
+      "Grill me on this plan before we build it.",
+      "quick 3 what changed",
+      "bottom-line"
+    ],
+    "brandColor": "#1F6FEB"
+  }
+}

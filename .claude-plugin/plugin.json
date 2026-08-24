@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "devtribe-skills",
+  "displayName": "DevTribe Skills",
+  "version": "0.1.0",
+  "description": "Interview-before-you-build, plain-English answers, and a two-phase writing workflow for Claude Code and Codex. Pure Markdown: no accounts, no keys, no network calls.",
+  "author": {
+    "name": "DevTribe Labs",
+    "url": "https://devtribe.ai"
+  },
+  "homepage": "https://github.com/DevTribeLabs/devtribe-skills",
+  "repository": "https://github.com/DevTribeLabs/devtribe-skills",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "grilling",
+    "planning",
+    "writing",
+    "output-style",
+    "eli5",
+    "productivity"
+  ],
+  "skills": "./skills/",
+  "outputStyles": "./output-styles/"
+}

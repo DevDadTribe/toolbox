@@ -1,0 +1,11 @@
+node_modules/
+.DS_Store
+*.log
+.env
+.env.*
+
+# Maintainer-only deny-lists for the identity and private-name checks. These must never be
+# published: the values they cover are short and guessable, so an unsalted hash of one is a
+# checker for it, not a disguise.
+tests/private-names.local.json
+*.local.json
