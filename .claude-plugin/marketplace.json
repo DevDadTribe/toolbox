@@ -1,30 +1,33 @@
 {
   "$schema": "https://www.schemastore.org/claude-code-marketplace.json",
-  "name": "devtribe-labs",
+  "name": "devdad-toolbox",
   "owner": {
-    "name": "DevTribe Labs",
-    "url": "https://devtribe.ai"
+    "name": "DevDad",
+    "url": "https://devtribe.ai/toolbox"
   },
-  "description": "Free agent skills and output styles from DevTribe Labs.",
+  "description": "DevDad's Toolbox: free agent skills and output styles from DevDad (DevTribe Labs).",
   "plugins": [
     {
-      "name": "devtribe-skills",
-      "displayName": "DevTribe Skills",
-      "description": "Interview-before-you-build, plain-English answers, and a two-phase writing workflow. Pure Markdown: no accounts, no keys, no network calls.",
+      "name": "toolbox",
+      "displayName": "DevDad's Toolbox",
+      "description": "DevDad's Toolbox: free AI coding skills for Claude Code, Codex and Cursor. Plan before you build, review with three models, answer in plain English. Pure Markdown plus small scripts: no accounts, no keys.",
       "source": "./",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "author": {
-        "name": "DevTribe Labs",
-        "url": "https://devtribe.ai"
+        "name": "DevDad (DevTribe Labs)",
+        "url": "https://devtribe.ai/toolbox"
       },
-      "homepage": "https://github.com/DevTribeLabs/devtribe-skills",
-      "repository": "https://github.com/DevTribeLabs/devtribe-skills",
-      "license": "MIT",
+      "homepage": "https://github.com/DevDadTribe/toolbox",
+      "repository": "https://github.com/DevDadTribe/toolbox",
+      "license": "AGPL-3.0-or-later",
       "keywords": [
         "skills",
-        "grilling",
+        "claude-code",
+        "codex",
+        "cursor",
         "planning",
-        "writing",
+        "code-review",
+        "council",
         "output-style",
         "eli5",
         "productivity"

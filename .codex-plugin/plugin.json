@@ -1,37 +1,40 @@
 {
-  "name": "devtribe-skills",
-  "version": "0.1.0",
-  "description": "Interview-before-you-build, plain-English answers, and a two-phase writing workflow for Claude Code and Codex. Pure Markdown: no accounts, no keys, no network calls.",
+  "name": "toolbox",
+  "version": "0.2.0",
+  "description": "DevDad's Toolbox: free AI coding skills for Claude Code, Codex and Cursor. Plan before you build, review with three models, answer in plain English. Pure Markdown plus small scripts: no accounts, no keys.",
   "author": {
-    "name": "DevTribe Labs",
-    "url": "https://devtribe.ai"
+    "name": "DevDad (DevTribe Labs)",
+    "url": "https://devtribe.ai/toolbox"
   },
-  "homepage": "https://github.com/DevTribeLabs/devtribe-skills",
-  "repository": "https://github.com/DevTribeLabs/devtribe-skills",
-  "license": "MIT",
+  "homepage": "https://github.com/DevDadTribe/toolbox",
+  "repository": "https://github.com/DevDadTribe/toolbox",
+  "license": "AGPL-3.0-or-later",
   "keywords": [
     "skills",
-    "grilling",
+    "claude-code",
+    "codex",
+    "cursor",
     "planning",
-    "writing",
+    "code-review",
+    "council",
     "output-style",
     "eli5",
     "productivity"
   ],
   "skills": "./skills/",
   "interface": {
-    "displayName": "DevTribe Skills",
-    "shortDescription": "Grill before you build, answer in plain English, write in two phases",
-    "longDescription": "Six Markdown skills: grilling interviews you before building and stops when nothing is silently assumed; grill is its typed entry; quick gives fast answers with zero padding; bottom-line turns a long answer into a 15-line decision brief; writing-fragments and writing-shape run a two-phase writing workflow. No accounts, no keys, no network calls.",
-    "developerName": "DevTribe Labs",
+    "displayName": "DevDad's Toolbox",
+    "shortDescription": "Plan before you build, review with three models, answer in plain English",
+    "longDescription": "DevDad's Toolbox: free AI coding skills for Claude Code, Codex and Cursor. Plan before you build, review with three models, answer in plain English. Pure Markdown plus small scripts: no accounts, no keys.",
+    "developerName": "DevDad (DevTribe Labs)",
     "category": "Productivity",
     "capabilities": [
       "Instructions"
     ],
-    "websiteURL": "https://devtribe.ai",
+    "websiteURL": "https://devtribe.ai/toolbox",
     "defaultPrompt": [
       "Grill me on this plan before we build it.",
-      "quick 3 what changed",
+      "council on this plan",
       "bottom-line"
     ],
     "brandColor": "#1F6FEB"

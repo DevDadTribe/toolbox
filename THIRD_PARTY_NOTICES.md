@@ -10,10 +10,13 @@ pinned commit in its own frontmatter (`metadata.source` / `metadata.license` / `
 | [mattpocock/skills](https://github.com/mattpocock/skills) @ `5b15a47f2d` (2026-08-21) — `skills/productivity/grilling` | `skills/grilling/SKILL.md` | adapted and expanded |
 | [mattpocock/skills](https://github.com/mattpocock/skills) @ `5b15a47f2d` (2026-08-21) — `skills/in-progress/writing-fragments` | `skills/writing-fragments/SKILL.md` | copied with minimal edits |
 | [mattpocock/skills](https://github.com/mattpocock/skills) @ `5b15a47f2d` (2026-08-21) — `skills/in-progress/writing-shape` | `skills/writing-shape/SKILL.md` | copied with minimal edits |
+| [mattpocock/skills](https://github.com/mattpocock/skills) (2026-11-28) — `skills/code-review` smell list | `skills/code-smells/SKILL.md` | list adapted, wording ours |
 | [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) @ `b42a45a068` (2026-08-21) — `skills/i-have-adhd` | `skills/quick/SKILL.md` (Mode 1 rules) | principles adapted |
 
-Everything else in this repository (`grill`, `bottom-line`, both output styles, tests, manifests)
-is original work by DevTribe Labs, released under the MIT licence in `LICENSE`.
+The derived files above stay under their upstream MIT licence. Everything else in this repository
+(our own skills, both output styles, scripts, tests, manifests) is original work by DevTribe Labs,
+released under the GNU Affero General Public License v3.0 or later in `LICENSE`. Files released
+by DevTribe Labs under MIT before 2026-11-28 stay MIT for anyone who took them then.
 
 ---
 

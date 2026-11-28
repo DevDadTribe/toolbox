@@ -5,7 +5,7 @@ metadata:
   source: https://github.com/mattpocock/skills (skills/productivity/grilling)
   license: MIT
   pinned: "2026-08-22 — upstream commit 5b15a47f2d. This copy is an adaptation, not a mirror: same method, rewritten for a plain-English, 2-3-options style. Re-diff upstream before updating."
-  adapted_by: "DevTribe Labs, MIT. https://github.com/DevTribeLabs/devtribe-skills"
+  adapted_by: "DevTribe Labs, MIT. https://github.com/DevDadTribe/toolbox"
 ---
 
 # Grilling — Interview Before You Build
@@ -71,4 +71,4 @@ The session is done when the frontier is empty. Then:
 
 ---
 
-*`grilling` from [DevTribe Skills](https://github.com/DevTribeLabs/devtribe-skills), adapted from [mattpocock/skills](https://github.com/mattpocock/skills). MIT. Upstream notice in `THIRD_PARTY_NOTICES.md`.*
+*`grilling` from [DevTribe Skills](https://github.com/DevDadTribe/toolbox), adapted from [mattpocock/skills](https://github.com/mattpocock/skills). MIT. Upstream notice in `THIRD_PARTY_NOTICES.md`.*

@@ -6,7 +6,7 @@ metadata:
   source: https://github.com/mattpocock/skills (skills/in-progress/writing-shape)
   license: MIT
   pinned: "2026-08-22 — upstream commit 5b15a47f2d; upstream lives in an 'in-progress' folder that can change or vanish without warning, so this copy is the version we use. Copied with minimal edits. Re-diff upstream before updating."
-  adapted_by: "DevTribe Labs, MIT. https://github.com/DevTribeLabs/devtribe-skills"
+  adapted_by: "DevTribe Labs, MIT. https://github.com/DevDadTribe/toolbox"
 ---
 
 <what-to-do>
@@ -85,4 +85,4 @@ Append to the article file as each block is agreed. Re-read the file from disk b
 
 ---
 
-*`writing-shape` from [DevTribe Skills](https://github.com/DevTribeLabs/devtribe-skills), adapted from [mattpocock/skills](https://github.com/mattpocock/skills). MIT. Upstream notice in `THIRD_PARTY_NOTICES.md`.*
+*`writing-shape` from [DevTribe Skills](https://github.com/DevDadTribe/toolbox), adapted from [mattpocock/skills](https://github.com/mattpocock/skills). MIT. Upstream notice in `THIRD_PARTY_NOTICES.md`.*

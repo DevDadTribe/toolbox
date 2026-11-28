@@ -1,21 +1,24 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
-  "name": "devtribe-skills",
-  "displayName": "DevTribe Skills",
-  "version": "0.1.0",
-  "description": "Interview-before-you-build, plain-English answers, and a two-phase writing workflow for Claude Code and Codex. Pure Markdown: no accounts, no keys, no network calls.",
+  "name": "toolbox",
+  "displayName": "DevDad's Toolbox",
+  "version": "0.2.0",
+  "description": "DevDad's Toolbox: free AI coding skills for Claude Code, Codex and Cursor. Plan before you build, review with three models, answer in plain English. Pure Markdown plus small scripts: no accounts, no keys.",
   "author": {
-    "name": "DevTribe Labs",
-    "url": "https://devtribe.ai"
+    "name": "DevDad (DevTribe Labs)",
+    "url": "https://devtribe.ai/toolbox"
   },
-  "homepage": "https://github.com/DevTribeLabs/devtribe-skills",
-  "repository": "https://github.com/DevTribeLabs/devtribe-skills",
-  "license": "MIT",
+  "homepage": "https://github.com/DevDadTribe/toolbox",
+  "repository": "https://github.com/DevDadTribe/toolbox",
+  "license": "AGPL-3.0-or-later",
   "keywords": [
     "skills",
-    "grilling",
+    "claude-code",
+    "codex",
+    "cursor",
     "planning",
-    "writing",
+    "code-review",
+    "council",
     "output-style",
     "eli5",
     "productivity"

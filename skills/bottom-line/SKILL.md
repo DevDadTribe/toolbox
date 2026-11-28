@@ -3,9 +3,9 @@ name: bottom-line
 description: Rewrite the last long answer as a short decision brief — where we are, what the user must decide, what happens next, what is not verified. Use when the user types /bottom-line after an audit, a plan, an inspection, or an implementation report.
 disable-model-invocation: true
 metadata:
-  license: MIT
+  license: AGPL-3.0-or-later
   copyright: "2026 DevTribe Labs"
-  homepage: https://github.com/DevTribeLabs/devtribe-skills
+  homepage: https://github.com/DevDadTribe/toolbox
 ---
 
 # Bottom Line — Turn A Wall Of Text Into A Decision
@@ -44,4 +44,4 @@ If you checked everything, write `Nothing.`
 
 ---
 
-*`bottom-line` from [DevTribe Skills](https://github.com/DevTribeLabs/devtribe-skills). MIT (c) 2026 DevTribe Labs.*
+*`bottom-line` from [DevDad's Toolbox](https://github.com/DevDadTribe/toolbox). AGPL-3.0-or-later (c) 2026 DevTribe Labs.*

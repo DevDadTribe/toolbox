@@ -1,85 +1,108 @@
-# DevTribe Skills
+<p align="center"><img src="assets/banner.jpg" alt="DevDad's Toolbox: free AI coding skills for Claude Code, Codex and Cursor" width="100%"></p>
 
-Six small Markdown skills and two output styles for Claude Code and Codex. They change how the
-agent works with you, not what it can reach: no accounts, no keys, no network calls.
+# DevDad's Toolbox
 
-| Skill | What it does | Type |
+Free skills for AI coding agents. They make Claude Code, Codex and Cursor plan before they
+build, review their own work, and talk to you in plain English.
+
+Every tool is a small Markdown file, plus a short script where a job needs one. No accounts, no
+keys, no network calls you did not ask for. Built and used every day by DevDad at
+[DevTribe Labs](https://devtribe.ai).
+
+If a tool saves you an hour, give the repo a star. It is how more people find it.
+
+## What is in the box
+
+### Thinking and code pack
+
+| Tool | What it does | How to start it |
 |---|---|---|
-| `grilling` | Interviews you before building. Maps the work as a decision tree, asks numbered rounds with a recommended answer on every question, and stops when nothing is silently assumed. | fires on its own before non-trivial work |
-| `grill` | Typed entry for `grilling`, on any topic — code or not. | `/devtribe-skills:grill should we split this service?` |
-| `quick` | Fast answers, zero padding. Bare = summarise your last message. With a number = exactly that many one-line bullets. | `/devtribe-skills:quick`, `… how do I …`, `… 3 …` |
-| `bottom-line` | Turns the last wall of text into a 15-line decision brief: where we are, your decision (2 options, a pick), next steps, not verified. | `/devtribe-skills:bottom-line` |
-| `writing-fragments` | Writing, explore phase: interviews you and mines raw fragments into a pile file. No structure yet. | `/devtribe-skills:writing-fragments notes.md` |
-| `writing-shape` | Writing, exploit phase: shapes the pile into an article, paragraph by paragraph, with grounding discipline and pushback. | `/devtribe-skills:writing-shape notes.md` |
+| `grilling` | Interviews you before the agent builds anything. Maps the work as a decision tree, asks numbered questions with a recommended answer each, and stops when nothing is left to guess. | starts on its own before big work |
+| `grill` | Run a grilling interview on any topic, code or not. | `/toolbox:grill should we split this service?` |
+| `council` | Three reviews of one plan or change from three different model families, each with a score out of 10, with a limit on review rounds. | `council on this plan` |
+| `code-smells` | Twelve named warning signs from Fowler's Refactoring, each with its fix. A shared word list for code review. | `check this diff for code smells` |
+| `state-machine-audit` | Finds the hidden states in a screen (loading flags, null-as-state, flashes, dismissed notices) and turns each into a named state with one designed screen. | `audit the states on this screen` |
+| `old-pr-verdict` | Says KEEP, REWORK or CLOSE for an old pull request before anyone spends time rebasing it. | `is this PR still needed?` |
+| `bottom-line` | Turns the last wall of text into a 15-line decision brief: where we are, your decision, next steps, what is not checked. | `/toolbox:bottom-line` |
+| `quick` | Fast answers with no padding. A number gives you exactly that many one-line bullets. | `/toolbox:quick 3 what changed` |
+| `reply-receipt` | Ends every work reply with a short recap and a "safe to clear the chat" receipt. | starts on its own |
+| `teach-and-trim` | A weekly loop that keeps your agent rules short: fold new lessons in, cut what is stale. | `run teach-and-trim` |
+| `youtube-transcript` | Pulls a YouTube video's transcript so the agent can read and quote it. | `get the transcript of <link>` |
+| `wordpress-client-project` | A step-by-step routine for fixing, auditing or updating a client's WordPress site. | `audit this WordPress site` |
 
-| Output style (Claude Code) | What it does |
+### Writing (borrowed with credit)
+
+| Tool | What it does |
 |---|---|
-| `ELI5` | Plain words, short sentences, one idea per sentence. Says NOT VERIFIED instead of guessing, then goes and checks. Ends every change with a "safe to compact" block so you know when you can clear the chat. |
-| `answer-first` | Outcome in sentence one. One recommendation, receipts for "done", no narration between tool calls. |
+| `writing-fragments` | Writing, first phase: interviews you and collects raw notes into one file. |
+| `writing-shape` | Writing, second phase: shapes the notes into an article, one paragraph at a time. |
 
-Installed through a marketplace, the skills live under the plugin namespace
-(`/devtribe-skills:quick`). Copy the folders in by hand if you want the bare `/quick` form.
+### Output styles (Claude Code)
+
+| Style | What it does |
+|---|---|
+| `ELI5` | Plain words, short sentences. Says NOT VERIFIED instead of guessing, then goes and checks. |
+| `answer-first` | The result in sentence one, one recommendation, no running commentary. |
+
+### Coming next
+
+Design pack (animated backgrounds, tile plates, motion and web design rules), writing pack and
+video pack. Each one launches with a video on the DevDad channel.
 
 ## Install
 
 ### Claude Code
 
 ```text
-/plugin marketplace add DevTribeLabs/devtribe-skills
-/plugin install devtribe-skills@devtribe-labs
+/plugin marketplace add DevDadTribe/toolbox
+/plugin install toolbox@devdad-toolbox
 ```
 
-Same thing from a terminal: `claude plugin marketplace add DevTribeLabs/devtribe-skills` then
-`claude plugin install devtribe-skills@devtribe-labs`. Skills load in the next session. To use
-an output style, restart Claude Code and pick `ELI5` or `answer-first` in `/output-style`.
+From a terminal: `claude plugin marketplace add DevDadTribe/toolbox`, then
+`claude plugin install toolbox@devdad-toolbox`. Tools load in the next session. To use an output
+style, restart Claude Code and pick it in `/output-style`.
 
 ### Codex
 
 ```bash
-git clone https://github.com/DevTribeLabs/devtribe-skills
-codex plugin marketplace add "$PWD/devtribe-skills"
-codex plugin add devtribe-skills@devtribe-labs
-codex plugin list
+git clone https://github.com/DevDadTribe/toolbox
+codex plugin marketplace add "$PWD/toolbox"
+codex plugin add toolbox@devdad-toolbox
 ```
 
-`codex plugin list` should show `devtribe-skills@devtribe-labs  installed, enabled  0.1.0`. Start a
-new task so the skills load. Codex gets the six skills; output styles are a Claude Code feature.
+Start a new task so the tools load. Output styles are a Claude Code feature.
 
-### No plugin system? Copy the files.
+### Cursor, or no plugin system
 
-- Skills: copy `skills/<name>/` into `~/.claude/skills/` (Claude Code) or `.agents/skills/` in
-  your repo (Codex).
-- Output styles: copy `output-styles/*.md` into `~/.claude/output-styles/`.
+Copy `skills/<name>/` into `~/.claude/skills/` (Claude Code), `.agents/skills/` in your repo
+(Codex), or your editor's rules folder (Cursor). Copy `output-styles/*.md` into
+`~/.claude/output-styles/`.
 
 ## Check the pack
 
 ```bash
-npm test                                  # secret scan, structure, notices — no dependencies
-claude plugin validate . --strict         # marketplace
+npm test                                   # secret scan, structure, notices
+claude plugin validate . --strict
 claude plugin validate .claude-plugin/plugin.json --strict
 ```
 
-Two of the checks compare against a deny-list of private names that is deliberately not in this
-repository, so they skip for you and report the skip. Everything else runs anywhere.
+## License
 
-Maintainer note: the OpenAI plugin-directory validator wants `disable-model-invocation` off. The
-five typed skills keep it on so Claude Code treats them as commands you type, not skills the
-model picks on its own. Flip it to `false` only if this pack is ever submitted to that directory.
+Our own tools are free under the GNU Affero General Public License v3.0 or later
+([`LICENSE`](LICENSE)). Use them, change them, share them. If you build them into a product or
+service you offer to others, you must publish your changes under the same license and keep the
+credit.
 
-## Credits and licences
+The borrowed tools keep their own MIT license and credit. See
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Each file names its license in its own
+header.
 
-MIT — see `LICENSE`. Four files are adapted from other people's MIT-licensed work and carry
-their notices:
+## Brand
 
-- `grilling`, `writing-fragments`, `writing-shape` — from Matt Pocock's
-  [mattpocock/skills](https://github.com/mattpocock/skills)
-- `quick` (the Mode 1 rules) — from Ayoub Ghriss's
-  [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd)
+The metallic DevDad logo is rendered in Blender from [`assets/brand/logo3d.py`](assets/brand/logo3d.py).
+The logo files in `assets/brand/` are for linking to this project, not for passing off your own.
 
-Full licence texts are in `THIRD_PARTY_NOTICES.md`. Every derived file names its upstream,
-licence, and pinned commit in its own frontmatter, and `npm test` fails if one is missing.
+## More
 
----
-
-Made by [DevTribe Labs](https://devtribe.ai). These are the same house rules we run
-[iBluSend](https://iblusend.com) with, day to day.
+- Free extras, install walkthroughs and new tools first: [devtribe.ai/toolbox](https://devtribe.ai/toolbox)
+- Found a problem? [Open an issue](https://github.com/DevDadTribe/toolbox/issues).

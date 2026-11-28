@@ -1,14 +1,14 @@
 {
-  "name": "devtribe-labs",
+  "name": "devdad-toolbox",
   "interface": {
-    "displayName": "DevTribe Labs"
+    "displayName": "DevDad's Toolbox"
   },
   "plugins": [
     {
-      "name": "devtribe-skills",
+      "name": "toolbox",
       "source": {
         "source": "url",
-        "url": "https://github.com/DevTribeLabs/devtribe-skills.git",
+        "url": "https://github.com/DevDadTribe/toolbox.git",
         "ref": "main"
       },
       "policy": {
