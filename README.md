@@ -45,6 +45,14 @@ If a tool saves you an hour, give the repo a star. It is how more people find it
 | `blender` | Renders your own 3D loops, stills and scroll sequences with Blender from the command line. | `render a glass logo loop in Blender` |
 | `product-studio-lighting` | Lighting and materials for realistic 3D products: softbox reflections, shadows, review frames. | `make this 3D phone look real` |
 
+### Writing pack
+
+| Tool | What it does | How to start it |
+|---|---|---|
+| `anti-ai-slop-copy` | Keeps everything you publish from reading as machine-written: a measured dash budget, the banned words and "it's not X, it's Y" moves, and a check-then-rewrite loop that works where "don't sound like AI" prompts fail. | starts on its own before any writing job |
+| `fable-voice` | Makes the agent report back like a sharp colleague: the result in line one, two options with a pick, plain bad news, NOT VERIFIED where it did not check. Every rule is counted from thousands of real agent replies, with the recipe to count your own. | `answer me in the fable voice` |
+| `plain-email-copy` | Emails a busy person reads and acts on: grade 5 words, one small step per email, bold lines that tell the whole story. Built from a measured study of a top funnel company's new-user emails, with a script that scores your draft. | `write a day 1 welcome email for my app` |
+
 ### Writing (borrowed with credit)
 
 | Tool | What it does |
@@ -61,7 +69,7 @@ If a tool saves you an hour, give the repo a star. It is how more people find it
 
 ### Coming next
 
-Writing pack and video pack. Each one launches with a video on the DevDad channel.
+The video pack. It launches with a video on the DevDad channel.
 
 ## Install
 

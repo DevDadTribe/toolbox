@@ -1,0 +1,20 @@
+{
+  "_source": "ClickFunnels new-user emails, day 0 and day 1, measured by scripts/email_measure.py on copies that keep the HTML's paragraphs and bold. Each bound sits at or just past the looser of the two. Re-derive with SKILL.md section 10 when new emails arrive.",
+  "fk_grade": {"max": 6.0, "why": "ClickFunnels: grade 5.4 (day 0) and 5.2 (day 1)"},
+  "words_per_sentence": {"max": 14, "why": "ClickFunnels: 12.6 and 12.6"},
+  "median_sentence": {"max": 12, "why": "ClickFunnels: 10 and 11"},
+  "pct_sentences_over_20": {"max": 20, "why": "ClickFunnels: 19.6% and 13.1%"},
+  "longest_sentence": {"max": 40, "why": "ClickFunnels: 38 and 32. A long sentence is fine when it is a list of short steps"},
+  "sentences_per_paragraph": {"max": 2.0, "why": "ClickFunnels: 1.46 and 1.61, 35 to 38 prose paragraphs per email"},
+  "max_sentences_in_paragraph": {"max": 5, "why": "ClickFunnels' biggest paragraph: 4 and 5 sentences"},
+  "max_words_in_paragraph": {"max": 60, "why": "ClickFunnels' biggest paragraph: 51 and 58 words"},
+  "pct_long_words": {"max": 9, "why": "words of 3+ syllables. ClickFunnels: 6.8% and 6.9%"},
+  "acronyms_per_100": {"max": 0.5, "why": "the grade cannot see short jargon like DNS or CRM. ClickFunnels: 0.0 and 0.1"},
+  "you_to_us_ratio": {"min": 1.3, "why": "talk about the reader more than about us. ClickFunnels: 1.82 and 1.61"},
+  "distinct_actions": {"max": 3, "why": "one step linked 2-3 times, one extra in the P.P.S., and a welcome may add a login link. ClickFunnels: 3 and 1"},
+  "em_dash_per_500": {"max": 1.0, "why": "anti-ai-slop-copy's em dash budget. A one-name sign-off like '— Sam' is not counted"},
+  "spaced_hyphen": {"max": 0, "why": "anti-ai-slop-copy: a spaced hyphen is an em dash in disguise"},
+  "exclamations": {"max": 2, "why": "ClickFunnels: 1 and 0"},
+  "subject_chars": {"max": 50, "why": "ClickFunnels: 50 and 24"},
+  "subject_starts_with_sender": {"equals": false, "why": "lead with the reader or the step; the From line already shows the sender's name"}
+}
