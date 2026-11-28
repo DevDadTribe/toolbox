@@ -1,0 +1,37 @@
+{
+  "film": "acme-bookings-setup",
+  "version": "v1",
+  "frame": { "width": 1920, "height": 1080, "fps": 30 },
+  "chapters": [
+    {
+      "id": "connect-calendar",
+      "title": "Connect your calendar",
+      "steps": [
+        {
+          "line": "Open Settings, then Calendars.",
+          "path": ["Settings", "Calendars"],
+          "target": "Connect calendar button",
+          "action": "click",
+          "result": "the provider picker opens",
+          "source": "sources/take-03-calendars.mp4",
+          "source_size": { "width": 3456, "height": 1944 },
+          "framing": "context 2 s, zoom to the button, hold on the picker 4 s, return",
+          "private_data": "none on screen; demo workspace",
+          "status": "captured"
+        },
+        {
+          "line": "Pick your provider and sign in.",
+          "path": ["Calendars", "Connect calendar"],
+          "target": "provider list",
+          "action": "click the demo provider, sign in",
+          "result": "the calendar shows as Connected",
+          "source": "sources/take-04-signin.mp4",
+          "source_size": { "width": 3456, "height": 1944 },
+          "framing": "context, zoom to Connected badge, hold 3 s",
+          "private_data": "demo email blurred at source",
+          "status": "captured"
+        }
+      ]
+    }
+  ]
+}

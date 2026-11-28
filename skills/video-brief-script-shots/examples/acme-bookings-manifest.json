@@ -1,0 +1,120 @@
+{
+  "title": "Acme Bookings: connect your calendar",
+  "version": "v1",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "film": "acme-calendar-v1.mp4",
+  "durationInFrames": 1800,
+  "scriptSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "presenter": {
+    "name": "Sam",
+    "voice": "one text-to-speech voice, same model and settings all film",
+    "faceSource": "sam-portrait-approved.png"
+  },
+  "toolCredits": [
+    "screen recorder",
+    "text-to-speech",
+    "lip sync",
+    "Remotion",
+    "ffmpeg"
+  ],
+  "chapters": [
+    {
+      "id": "intro",
+      "title": "What you'll set up",
+      "startFrame": 0,
+      "endFrame": 300
+    },
+    {
+      "id": "connect",
+      "title": "Connect your calendar",
+      "startFrame": 300,
+      "endFrame": 1200
+    },
+    {
+      "id": "share",
+      "title": "Share your booking link",
+      "startFrame": 1200,
+      "endFrame": 1800
+    }
+  ],
+  "shots": [
+    {
+      "id": "S01",
+      "line": 1,
+      "kind": "intro",
+      "context": "",
+      "action": "",
+      "result": "",
+      "source": "sam-take-01.mp4"
+    },
+    {
+      "id": "S02",
+      "line": 2,
+      "kind": "teach",
+      "context": "Settings page, full view",
+      "action": "click Calendars in the left menu",
+      "result": "Calendars page with a Connect Google button",
+      "source": "take-calendars-01.mp4"
+    },
+    {
+      "id": "S03",
+      "line": 3,
+      "kind": "teach",
+      "context": "Calendars page, full view",
+      "action": "click Connect Google",
+      "result": "green Connected badge on the Google row",
+      "source": "take-calendars-01.mp4"
+    },
+    {
+      "id": "S04",
+      "line": 4,
+      "kind": "teach",
+      "context": "Booking link card on the home page",
+      "action": "click Copy link",
+      "result": "Copied toast, link in the clipboard",
+      "source": "take-share-01.mp4"
+    }
+  ],
+  "sources": [
+    {
+      "file": "take-calendars-01.mp4",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "scale": 1
+    },
+    {
+      "file": "take-share-01.mp4",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "scale": 0.8
+    }
+  ],
+  "captions": [
+    {
+      "startFrame": 0,
+      "endFrame": 120,
+      "text": "In three minutes you'll connect"
+    },
+    {
+      "startFrame": 120,
+      "endFrame": 240,
+      "text": "your calendar and take your first booking."
+    },
+    {
+      "startFrame": 300,
+      "endFrame": 420,
+      "text": "Open Settings, then Calendars."
+    },
+    {
+      "startFrame": 420,
+      "endFrame": 600,
+      "text": "Click Connect Google."
+    }
+  ],
+  "review": {
+    "picture": "pending",
+    "listening": "pending",
+    "lipSync": "pending",
+    "player": "pending"
+  }
+}

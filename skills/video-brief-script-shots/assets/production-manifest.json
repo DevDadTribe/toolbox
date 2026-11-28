@@ -1,0 +1,17 @@
+{
+  "title": "replace-with-film-title",
+  "version": "v1",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "film": "replace-with-local-film.mp4",
+  "durationInFrames": 0,
+  "scriptSha256": "",
+  "presenter": {"name": "none", "voice": "", "faceSource": ""},
+  "toolCredits": [],
+  "chapters": [],
+  "shots": [],
+  "sources": [],
+  "captions": [],
+  "review": {"picture": "pending", "listening": "pending", "lipSync": "pending", "player": "pending"}
+}

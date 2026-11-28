@@ -1,0 +1,118 @@
+{
+ "ad": {
+  "name": "SAMPLE - the calm note taker",
+  "brand": "Acme Notes",
+  "format": "9:16",
+  "length_s": 14,
+  "formula": "chain",
+  "concept": "A man too calm for his surroundings keeps writing notes on his phone while the world around him gets more absurd.",
+  "claim": "Every note you write is on all your devices before you look up.",
+  "cta": "Write it once.",
+  "competitors": ["Rival Notes"],
+  "banned_words": [],
+  "narrator": {
+   "voice_id": "TBD",
+   "say_as": {
+    "Acme Notes": "ack-mee notes"
+   }
+  },
+  "vo": [
+   {"at_s": 0.3, "text": "Look at your notes. Now back to me."},
+   {"at_s": 4.0, "text": "Yours are on one phone. Mine are everywhere."},
+   {"at_s": 8.0, "text": "Acme Notes puts every note on every device."},
+   {"at_s": 12.0, "text": "I'm on a camel."}
+  ],
+  "music": {
+   "plan": "custom",
+   "brief": "Confident brass and whistle theme, 100 bpm, one hit on each scene change, flat sting on the button"
+  }
+ },
+ "shots": [
+  {
+   "id": "s1",
+   "purpose": "hook",
+   "type": "spectacle",
+   "gen_s": 8,
+   "use_s": 2.5,
+   "sound": "silent",
+   "takes": 2,
+   "start_frame": null,
+   "prompt": "Wide tracking shot from a chase boat, 35mm lens, golden hour backlight. An adult man in a sharp navy suit, bare feet, short dark hair and a calm half-smile, holding a phone at chest height, eyes on the lens. He stands on a white surfboard on open ocean with a long clean swell and spray in the air. [00:00-00:04] He rides the face of the wave and types with one thumb without looking down. SFX: board hiss, wind. [00:04-00:08] A shark fin rises beside the board and keeps pace; he glances at it and nods once. SFX: deep water surge. Ambient: open sea, gulls far off. Style: high-end commercial, crisp, natural colour. No subtitles, no on-screen text, no music.",
+   "beats": [
+    {"t": "00:00-00:04", "action": "rides the wave face and types with one thumb", "emotion": "half-smile, eyes on the lens", "audio": "board hiss and wind"},
+    {"t": "00:04-00:08", "action": "a shark fin rises beside the board and he nods at it", "emotion": "one small nod", "audio": "deep water surge"}
+   ],
+   "dialogue": "",
+   "negative": "subtitles, captions, on-screen text, watermark, logo, music, extra people"
+  },
+  {
+   "id": "s2",
+   "purpose": "escalate",
+   "type": "spectacle",
+   "gen_s": 8,
+   "use_s": 2.5,
+   "sound": "silent",
+   "takes": 2,
+   "start_frame": null,
+   "prompt": "Same clip as s1, second beat. Wide tracking shot from a chase boat, 35mm lens, golden hour backlight. An adult man in a sharp navy suit, bare feet, short dark hair and a calm half-smile, holding a phone at chest height, eyes on the lens. He stands on a white surfboard beside a shark fin on open ocean. [00:00-00:04] He rides. SFX: board hiss. [00:04-00:08] The fin keeps pace and he nods once at it, then looks back to the lens. SFX: water surge. Ambient: open sea. Style: high-end commercial, crisp, natural colour. No subtitles, no on-screen text, no music.",
+   "beats": [
+    {"t": "00:00-00:04", "action": "rides the wave face and types with one thumb", "emotion": "shoulders loose", "audio": "board hiss"},
+    {"t": "00:04-00:08", "action": "nods at the shark fin and looks back to the lens", "emotion": "one small nod", "audio": "water surge"}
+   ],
+   "dialogue": "",
+   "negative": "subtitles, captions, on-screen text, watermark, logo, music, extra people",
+   "reuse_clip": true
+  },
+  {
+   "id": "s3",
+   "purpose": "escalate",
+   "type": "spectacle",
+   "gen_s": 8,
+   "use_s": 2.5,
+   "sound": "silent",
+   "takes": 2,
+   "start_frame": null,
+   "prompt": "Low angle medium shot looking up, wide lens, bright midday sunlight above the clouds. An adult man in a sharp navy suit, bare feet, short dark hair and a calm half-smile, holding a phone at chest height, eyes on the lens. He is in freefall, suit jacket flapping hard, tie over his shoulder, perfectly relaxed. [00:00-00:04] He falls toward the lens while typing on the phone with both thumbs. SFX: roaring wind. [00:04-00:08] He finishes, taps save, tucks the phone in his jacket and gives a small nod. SFX: wind, a soft save tick. Ambient: high altitude air rush. Style: high-end commercial, crisp, natural colour. No subtitles, no on-screen text, no music.",
+   "beats": [
+    {"t": "00:00-00:04", "action": "falls toward the lens typing with both thumbs", "emotion": "jaw relaxed, eyes steady", "audio": "roaring wind"},
+    {"t": "00:04-00:08", "action": "taps save and tucks the phone away with a nod", "emotion": "small nod", "audio": "wind and a soft tick"}
+   ],
+   "dialogue": "",
+   "negative": "subtitles, captions, on-screen text, watermark, logo, music, extra people"
+  },
+  {
+   "id": "s4",
+   "purpose": "product",
+   "type": "product",
+   "gen_s": 8,
+   "use_s": 3.5,
+   "sound": "silent",
+   "takes": 2,
+   "start_frame": null,
+   "prompt": "Close-up over-the-shoulder shot, shallow depth of field, soft window light in a tidy modern office. An adult man in a sharp navy suit, bare feet, short dark hair and a calm half-smile, holding a phone at chest height. Only his hand, the phone and a laptop behind it are in focus; both screens show the same plain glowing yellow card with no readable words. [00:00-00:04] His thumb lifts from the phone and the same yellow card lights up on the laptop. SFX: a soft sync chime. [00:04-00:08] He lowers the phone to the desk beside the laptop. SFX: a soft desk tap. Ambient: quiet office room tone. Style: high-end commercial, crisp, natural colour. No subtitles, no on-screen text, no music.",
+   "beats": [
+    {"t": "00:00-00:04", "action": "his thumb lifts and the same card lights up on the laptop", "emotion": "calm", "audio": "soft sync chime"},
+    {"t": "00:04-00:08", "action": "he lowers the phone to the desk beside the laptop", "emotion": "calm", "audio": "soft desk tap"}
+   ],
+   "dialogue": "",
+   "negative": "subtitles, captions, on-screen text, watermark, logo, music, extra people"
+  },
+  {
+   "id": "s5",
+   "purpose": "button",
+   "type": "performance",
+   "gen_s": 8,
+   "use_s": 3.0,
+   "sound": "silent",
+   "takes": 2,
+   "start_frame": null,
+   "prompt": "Medium shot, slow dolly in, warm fluorescent light inside a coin laundromat with rows of washing machines. An adult man in a sharp navy suit, bare feet, short dark hair and a calm half-smile, holding a phone at chest height, eyes on the lens. He sits on a calm camel that stands between the machines, phone in hand. [00:00-00:04] He holds eye contact with the lens and does not move while the camel chews slowly. SFX: dryer hum, one hoof scrape. [00:04-00:08] He pauses, glances down at the camel, then back to the lens with one raised eyebrow. SFX: a soft camel grunt. Ambient: laundromat hum. Style: high-end commercial, crisp, natural colour. No subtitles, no on-screen text, no music.",
+   "beats": [
+    {"t": "00:00-00:04", "action": "holds eye contact from the camel while it chews slowly", "emotion": "total deadpan, hands still", "audio": "dryer hum and a hoof scrape"},
+    {"t": "00:04-00:08", "action": "pauses, glances down at the camel, then back with a raised eyebrow", "emotion": "one raised eyebrow", "audio": "soft camel grunt"}
+   ],
+   "dialogue": "",
+   "negative": "subtitles, captions, on-screen text, watermark, logo, music, extra people"
+  }
+ ]
+}

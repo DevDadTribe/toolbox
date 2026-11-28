@@ -1,0 +1,24 @@
+{
+  "fps": 30,
+  "durationInFrames": 1800,
+  "chapters": [
+    {
+      "id": "intro",
+      "title": "What you'll set up",
+      "startFrame": 0,
+      "endFrame": 300
+    },
+    {
+      "id": "connect",
+      "title": "Connect your calendar",
+      "startFrame": 300,
+      "endFrame": 1200
+    },
+    {
+      "id": "share",
+      "title": "Share your booking link",
+      "startFrame": 1200,
+      "endFrame": 1800
+    }
+  ]
+}

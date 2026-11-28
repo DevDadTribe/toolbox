@@ -1,6 +1,6 @@
 {
   "name": "devdad-toolbox",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "DevDad's Toolbox: free agent skills and output styles for Claude Code, Codex and Cursor.",
   "keywords": [
     "claude-code",
@@ -10,6 +10,7 @@
     "eli5",
     "planning",
     "writing",
+    "video",
     "productivity"
   ],
   "homepage": "https://github.com/DevDadTribe/toolbox",

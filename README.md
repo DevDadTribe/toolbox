@@ -60,6 +60,19 @@ If a tool saves you an hour, give the repo a star. It is how more people find it
 | `writing-fragments` | Writing, first phase: interviews you and collects raw notes into one file. |
 | `writing-shape` | Writing, second phase: shapes the notes into an article, one paragraph at a time. |
 
+### Video pack
+
+| Tool | What it does | How to start it |
+|---|---|---|
+| `video-brief-script-shots` | Turns a video idea into a brief, a script and a shot list before anything is recorded or paid for. Every line the viewer hears gets a real shot that shows it. Includes a checker for the production file. | `plan a 2 minute setup video for my app` |
+| `long-tutorial-pipeline` | Makes a long software tutorial end to end: real app captures at full sharpness, smooth zooms, private data hidden, a new version for every change. | `make a tutorial for my app's onboarding` |
+| `narration-and-presenter` | One AI voice for the whole film, with pronunciation and drop-out checks, then an AI presenter lip-synced to that exact audio. | `add a narrator to this video` |
+| `captions-and-chapters` | Captions and YouTube chapters built from the final cut, never the draft, with scripts that write SRT, VTT and chapter lines. | `add captions and chapters to this video` |
+| `stock-music-thumbnails` | Licensed music and B-roll with a credits file, music that sits under a voice, and thumbnails that get clicked. | `pick music and a thumbnail for this video` |
+| `video-ads` | Short paid social ads in three sizes: a hook in the first second and a half, presenter or UGC or narrator, burned-in captions, a loud enough master. | `make a 20 second Reels ad for my app` |
+| `ad-film-director` | Funny, cinematic AI ad films with a narrator, timed shot packs, sound and a cost check that runs before any paid clip. | `make a funny commercial for my app` |
+| `review-and-publish` | A review page for every round, an encode check, approval before any paid or public step, then proof that the published file really plays. | `get this video ready to publish` |
+
 ### Output styles (Claude Code)
 
 | Style | What it does |
@@ -69,7 +82,7 @@ If a tool saves you an hour, give the repo a star. It is how more people find it
 
 ### Coming next
 
-The video pack. It launches with a video on the DevDad channel.
+A page at devtribe.ai/toolbox with an install guide and a video walkthrough for each pack.
 
 ## Install
 

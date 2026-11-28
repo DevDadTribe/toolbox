@@ -1,0 +1,127 @@
+[
+ {
+  "word": "In",
+  "start": 0.5,
+  "end": 0.69
+ },
+ {
+  "word": "three",
+  "start": 0.75,
+  "end": 1.045
+ },
+ {
+  "word": "minutes",
+  "start": 1.105,
+  "end": 1.47
+ },
+ {
+  "word": "you'll",
+  "start": 1.53,
+  "end": 1.86
+ },
+ {
+  "word": "connect",
+  "start": 1.92,
+  "end": 2.285
+ },
+ {
+  "word": "your",
+  "start": 2.345,
+  "end": 2.605
+ },
+ {
+  "word": "calendar",
+  "start": 2.665,
+  "end": 3.065
+ },
+ {
+  "word": "and",
+  "start": 3.125,
+  "end": 3.35
+ },
+ {
+  "word": "take",
+  "start": 3.41,
+  "end": 3.67
+ },
+ {
+  "word": "your",
+  "start": 3.73,
+  "end": 3.99
+ },
+ {
+  "word": "first",
+  "start": 4.05,
+  "end": 4.345
+ },
+ {
+  "word": "booking.",
+  "start": 4.405,
+  "end": 4.805
+ },
+ {
+  "word": "Open",
+  "start": 5.505,
+  "end": 5.765
+ },
+ {
+  "word": "Settings,",
+  "start": 5.825,
+  "end": 6.26
+ },
+ {
+  "word": "then",
+  "start": 6.32,
+  "end": 6.58
+ },
+ {
+  "word": "Calendars.",
+  "start": 6.64,
+  "end": 7.11
+ },
+ {
+  "word": "Click",
+  "start": 7.81,
+  "end": 8.105
+ },
+ {
+  "word": "Connect",
+  "start": 8.165,
+  "end": 8.53
+ },
+ {
+  "word": "Google.",
+  "start": 8.59,
+  "end": 8.955
+ },
+ {
+  "word": "A",
+  "start": 9.655,
+  "end": 9.81
+ },
+ {
+  "word": "green",
+  "start": 9.87,
+  "end": 10.165
+ },
+ {
+  "word": "Connected",
+  "start": 10.225,
+  "end": 10.66
+ },
+ {
+  "word": "badge",
+  "start": 10.72,
+  "end": 11.015
+ },
+ {
+  "word": "shows",
+  "start": 11.075,
+  "end": 11.37
+ },
+ {
+  "word": "up.",
+  "start": 11.43,
+  "end": 11.655
+ }
+]

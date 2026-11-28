@@ -19,6 +19,11 @@ blender, product-studio-lighting) is original DevTribe Labs work, including the 
 `nature-*` clips are downloaded by the user from Pexels under the Pexels licence and are not part
 of this repository.
 
+The video pack (video-brief-script-shots, long-tutorial-pipeline, narration-and-presenter,
+captions-and-chapters, stock-music-thumbnails, video-ads, ad-film-director, review-and-publish)
+is original DevTribe Labs work, scripts included. It ships no music, footage, images or sound
+effects. Public ads and vendor guides it names are cited as research, not copied.
+
 Everything else in this repository
 (our own skills, both output styles, scripts, tests, manifests) is original work by DevTribe Labs,
 released under the GNU Affero General Public License v3.0 or later in `LICENSE`. Files released
