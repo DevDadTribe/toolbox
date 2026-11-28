@@ -32,6 +32,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test tests/*.test.mjs skills/plate-effects/tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs skills/plate-effects/tests/*.test.mjs",
+    "made-by": "node scripts/made-by.mjs"
   }
 }

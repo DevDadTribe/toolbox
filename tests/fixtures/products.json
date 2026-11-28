@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "source": "https://devtribe.ai/products.json",
+  "note": "Made by DevTribe Labs. cta.href carries utm_medium=products_json; set utm_medium to your own surface.",
+  "products": [
+    {
+      "slug": "iblusend",
+      "name": "iBluSend",
+      "promise": "Text leads in blue bubbles from your own iPhones and Macs, inside HighLevel or your CRM.",
+      "forWho": "Agencies and sales teams that text leads from HighLevel or another CRM.",
+      "proofPoints": [
+        {
+          "text": "31% of first texts on blue bubbles got a reply, against 14% on green, measured on our own platform over 90 days.",
+          "sourceUrl": "https://iblusend.com/"
+        },
+        {
+          "text": "Pick the sending iPhone in the HighLevel composer and use iMessage in your workflows.",
+          "sourceUrl": "https://iblusend.com/"
+        },
+        {
+          "text": "20+ native integrations, including HubSpot, Follow Up Boss, Pipedrive, Close and Attio.",
+          "sourceUrl": "https://iblusend.com/"
+        }
+      ],
+      "price": {
+        "line": "Plans from $39/month",
+        "pageUrl": "https://iblusend.com/pricing"
+      },
+      "media": {
+        "kind": "image",
+        "src": "https://devtribe.ai/products/iblusend.webp",
+        "alt": "The iBluSend home page"
+      },
+      "cta": {
+        "label": "See iBluSend plans",
+        "url": "https://iblusend.com/pricing",
+        "href": "https://iblusend.com/pricing?utm_source=devtribe&utm_medium=products_json&utm_campaign=toolbox"
+      }
+    },
+    {
+      "slug": "ibludev",
+      "name": "iBluDev",
+      "promise": "Describe a website or app and iBluDev builds it while you watch.",
+      "forWho": "Business owners and founders who want a real site without hiring an agency.",
+      "proofPoints": [
+        {
+          "text": "Try it free for 20 minutes a day, up to 120 minutes a month, with no card.",
+          "sourceUrl": "https://ibludev.com/"
+        },
+        {
+          "text": "Publish to your own domain. iBluDev writes the page titles, the share picture and the sitemap for you.",
+          "sourceUrl": "https://ibludev.com/"
+        },
+        {
+          "text": "Download the whole project as a ZIP at any time, on any plan.",
+          "sourceUrl": "https://ibludev.com/"
+        }
+      ],
+      "price": {
+        "line": "Plans from $29 a month",
+        "pageUrl": "https://ibludev.com/"
+      },
+      "media": {
+        "kind": "image",
+        "src": "https://devtribe.ai/products/ibludev.webp",
+        "alt": "The iBluDev builder home page"
+      },
+      "cta": {
+        "label": "Start building",
+        "url": "https://ibludev.com/",
+        "href": "https://ibludev.com/?utm_source=devtribe&utm_medium=products_json&utm_campaign=toolbox"
+      }
+    },
+    {
+      "slug": "bluscriber",
+      "name": "BluScriber",
+      "promise": "Talk instead of type. BluScriber turns what you say into text on your iPhone and your Mac.",
+      "forWho": "Anyone who writes a lot on an iPhone or a Mac and would rather say it.",
+      "proofPoints": [
+        {
+          "text": "Speech turns into text on your iPhone or Mac by default. Cloud cleanup stays off until you turn it on.",
+          "sourceUrl": "https://bluscriber.com/"
+        },
+        {
+          "text": "On iPhone it is a keyboard with a mic, letter keys, swipe typing and emoji.",
+          "sourceUrl": "https://bluscriber.com/"
+        },
+        {
+          "text": "Drop a video or a recording into the Mac app and get every word written out, free, for files up to four hours long.",
+          "sourceUrl": "https://bluscriber.com/"
+        }
+      ],
+      "price": {
+        "line": "Dictation is free, with no ads.",
+        "pageUrl": "https://bluscriber.com/"
+      },
+      "media": {
+        "kind": "image",
+        "src": "https://devtribe.ai/products/bluscriber.webp",
+        "alt": "The BluScriber home page"
+      },
+      "cta": {
+        "label": "Get BluScriber",
+        "url": "https://bluscriber.com/",
+        "href": "https://bluscriber.com/?utm_source=devtribe&utm_medium=products_json&utm_campaign=toolbox"
+      }
+    },
+    {
+      "slug": "blucaster",
+      "name": "BluCaster",
+      "promise": "Record your screen and camera, then let Claude, Codex or Grok Build edit, caption and share the video.",
+      "forWho": "Founders and developers who make demos, tutorials and ads for what they build.",
+      "proofPoints": [
+        {
+          "text": "200+ MCP controls let your coding agent cut, caption, zoom, export and share.",
+          "sourceUrl": "https://blucaster.com/"
+        },
+        {
+          "text": "Record up to four sources in one take: your Mac, your camera, and iPhones or iPads over USB.",
+          "sourceUrl": "https://blucaster.com/"
+        },
+        {
+          "text": "Speech is transcribed on your Mac and never leaves it.",
+          "sourceUrl": "https://blucaster.com/"
+        }
+      ],
+      "price": {
+        "line": "$19/month or $149/year",
+        "pageUrl": "https://blucaster.com/"
+      },
+      "media": {
+        "kind": "image",
+        "src": "https://devtribe.ai/products/blucaster.webp",
+        "alt": "The BluCaster home page"
+      },
+      "cta": {
+        "label": "Try BluCaster",
+        "url": "https://blucaster.com/",
+        "href": "https://blucaster.com/?utm_source=devtribe&utm_medium=products_json&utm_campaign=toolbox"
+      }
+    }
+  ]
+}

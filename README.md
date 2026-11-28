@@ -117,6 +117,7 @@ Copy `skills/<name>/` into `~/.claude/skills/` (Claude Code), `.agents/skills/` 
 
 ```bash
 npm test                                   # secret scan, structure, notices
+npm run made-by                            # rewrite the "Made by" section from devtribe.ai/products.json
 claude plugin validate . --strict
 claude plugin validate .claude-plugin/plugin.json --strict
 ```
@@ -136,6 +137,19 @@ header.
 
 The metallic DevDad logo is rendered in Blender from [`assets/brand/logo3d.py`](assets/brand/logo3d.py).
 The logo files in `assets/brand/` are for linking to this project, not for passing off your own.
+
+<!-- made-by:start (written by scripts/made-by.mjs from devtribe.ai/products.json; do not edit by hand) -->
+## Made by the people behind these tools
+
+DevDad builds these tools at [DevTribe Labs](https://devtribe.ai), and we use them every day to
+make our own products:
+
+- **[iBluSend](https://iblusend.com/pricing?utm_source=devtribe&utm_medium=toolbox_readme&utm_campaign=toolbox)**: Text leads in blue bubbles from your own iPhones and Macs, inside HighLevel or your CRM. Plans from $39/month.
+- **[iBluDev](https://ibludev.com/?utm_source=devtribe&utm_medium=toolbox_readme&utm_campaign=toolbox)**: Describe a website or app and iBluDev builds it while you watch. Plans from $29 a month.
+- **[BluScriber](https://bluscriber.com/?utm_source=devtribe&utm_medium=toolbox_readme&utm_campaign=toolbox)**: Talk instead of type. BluScriber turns what you say into text on your iPhone and your Mac. Dictation is free, with no ads.
+- **[BluCaster](https://blucaster.com/?utm_source=devtribe&utm_medium=toolbox_readme&utm_campaign=toolbox)**: Record your screen and camera, then let Claude, Codex or Grok Build edit, caption and share the video. $19/month or $149/year.
+
+<!-- made-by:end -->
 
 ## More
 
