@@ -1,0 +1,14 @@
+{
+  "version": "replace-with-version",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "film": "replace-with-local-film.mp4",
+  "durationInFrames": 0,
+  "guideName": "choose-your-guide",
+  "toolCredits": [],
+  "chapters": [],
+  "sources": [],
+  "captions": [],
+  "review": {"picture": "pending", "listening": "pending", "lipSync": "pending", "player": "pending"}
+}

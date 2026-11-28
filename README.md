@@ -72,6 +72,7 @@ If a tool saves you an hour, give the repo a star. It is how more people find it
 | `video-ads` | Short paid social ads in three sizes: a hook in the first second and a half, presenter or UGC or narrator, burned-in captions, a loud enough master. | `make a 20 second Reels ad for my app` |
 | `ad-film-director` | Funny, cinematic AI ad films with a narrator, timed shot packs, sound and a cost check that runs before any paid clip. | `make a funny commercial for my app` |
 | `review-and-publish` | A review page for every round, an encode check, approval before any paid or public step, then proof that the published file really plays. | `get this video ready to publish` |
+| `blucaster-video-studio` | The front door for any video made with BluCaster and your own AI agent: quick share videos, tutorials, training, AI presenters, UGC ads, YouTube edits, fixing old videos, live. Connects your agent to BluCaster, picks the recipe and calls the other video tools. | `use BluCaster to make a tutorial for my app` |
 
 ### Output styles (Claude Code)
 
