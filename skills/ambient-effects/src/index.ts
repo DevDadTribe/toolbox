@@ -1,5 +1,15 @@
 export { mountHaloField, scatter } from './effects/halo-field';
 export type { HaloFieldOptions, HaloOptions, HaloPalette, HaloShape, HaloTurn } from './effects/halo-field';
+export { mountGlyphWind, CHARSETS } from './effects/glyph-wind';
+export type { GlyphWindOptions, GlyphOptions, GlyphMark, GlyphField, ThemedColor } from './effects/glyph-wind';
+export { mountGlyphWater } from './effects/glyph-water';
+export type { GlyphWaterOptions } from './effects/glyph-water';
+export { mountGlyphRain } from './effects/glyph-rain';
+export type { GlyphRainOptions } from './effects/glyph-rain';
+export { mountFlowField } from './effects/flow-field';
+export type { FlowFieldOptions } from './effects/flow-field';
+export { mountCursorFlashlight } from './effects/cursor-flashlight';
+export type { FlashlightOptions } from './effects/cursor-flashlight';
 export type { AmbientHandle, AmbientStats, AmbientStatus, CalmZone } from './types';
 export { PRESETS, presetByName, mountAmbient } from './presets';
-export type { Preset } from './presets';
+export type { Preset, PresetEffect } from './presets';

@@ -11,7 +11,7 @@
   html, body { height: 100%; margin: 0; }
   body { background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
   .bar { position: fixed; inset: 0 0 auto 0; z-index: 5; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
-         padding: 10px 14px; background: var(--bar); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+         padding: 10px 14px; background: var(--bar); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); max-height: 34vh; overflow-y: auto; }
   .bar button { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; }
   .bar button[aria-pressed="true"] { background: #5b82fa; border-color: #5b82fa; color: #fff; }
   .bar .sp { flex: 1; }

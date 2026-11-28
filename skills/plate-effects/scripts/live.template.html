@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plate effects: live gallery</title>
+<style>
+  :root { --ink: #f5f5f7; --muted: rgba(245,245,247,.72); --a1: #a78bfa; --a2: #38bdf8; --bar: rgba(10,10,14,.86); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #0b0b0f; color: var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif; overflow-x: hidden; }
+  .bar { position: fixed; top: 0; left: 0; right: 0; z-index: 10; display: flex; gap: 8px; align-items: center; padding: 10px 16px; background: var(--bar); border-bottom: 1px solid rgba(255,255,255,.08); flex-wrap: wrap; }
+  .bar label { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+  .bar select, .bar button { font: inherit; font-size: 14px; color: #f5f5f7; background: #1b1b22; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; padding: 7px 10px; min-height: 36px; }
+  .bar .use { font-size: 13px; opacity: .75; flex: 1 1 240px; min-width: 0; }
+  body.poster .bar { display: none; }
+  .hero { min-height: max(100vh, 560px); display: grid; place-items: center; text-align: center; padding: 96px 16px 64px; }
+  body.poster .hero { padding-top: 64px; }
+  .inner { max-width: 760px; }
+  .eyebrow { font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); margin: 0 0 22px; }
+  h1 { font-size: clamp(38px, 6.2vw, 60px); line-height: 1.04; letter-spacing: -0.035em; font-weight: 600; margin: 0 0 26px; color: var(--ink); }
+  h1 .grad { background: linear-gradient(90deg, var(--a1), var(--a2)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
+  .lede { max-width: 470px; margin: 0 auto 30px; font-size: 15.5px; line-height: 1.55; color: var(--muted); }
+  .ctas { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 9px; font-size: 14px; font-weight: 600; text-decoration: none; }
+  .btn.primary { color: #fff; background: linear-gradient(90deg, var(--a1), var(--a2)); }
+  .btn.ghost { color: var(--ink); border: 1px solid currentColor; }
+  body.light .btn.primary { color: #fff; }
+</style>
+</head>
+<body>
+<div class="bar" role="toolbar" aria-label="Pick a plate">
+  <label for="pick">Plate</label>
+  <select id="pick"></select>
+  <button id="prev" type="button" aria-label="Previous plate">&larr;</button>
+  <button id="next" type="button" aria-label="Next plate">&rarr;</button>
+  <span class="use" id="use"></span>
+</div>
+<section class="hero" id="hero">
+  <div class="inner">
+    <p class="eyebrow">Plate effects · pick a preset above</p>
+    <h1 id="headline">Design that <span class="grad">moves like a plate</span> under your hand.</h1>
+    <p class="lede">The headline is printed on the tiles. Move the mouse: the near field stays flat, the far field stands up as one block, and the words ride with their tiles.</p>
+    <div class="ctas"><a class="btn primary" href="#hero">Get started</a><a class="btn ghost" href="#hero">See how it works</a></div>
+  </div>
+</section>
+<script>__BUNDLE__</script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var manual = q.has('manual') || q.has('poster');
+  if (q.has('poster')) document.body.classList.add('poster');
+  var pick = document.getElementById('pick');
+  var hero = document.getElementById('hero');
+  var h1 = document.getElementById('headline');
+  Plate.PRESET_NAMES.forEach(function (n) { var o = document.createElement('option'); o.value = o.textContent = n; pick.appendChild(o); });
+  var inst = null;
+  function hex(c, a) { var n = parseInt(c.slice(1), 16); return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')'; }
+  function set(name) {
+    if (inst) inst.destroy();
+    var p = Plate.getPreset(name);
+    pick.value = name;
+    document.getElementById('use').textContent = p.use;
+    var root = document.documentElement.style;
+    root.setProperty('--ink', p.ink);
+    root.setProperty('--muted', hex(p.ink, p.dark ? 0.74 : 0.72));
+    root.setProperty('--a1', p.accent[0]);
+    root.setProperty('--a2', p.accent[1]);
+    document.body.classList.toggle('light', !p.dark);
+    document.body.style.background = p.base;
+    if (!q.has('poster')) history.replaceState(null, '', '?' + (manual ? 'manual&' : '') + 'p=' + name);
+    inst = Plate.mount(hero, name, { print: h1, clock: manual ? 'manual' : 'auto' });
+    window.__plate = {
+      ready: inst.ready,
+      set: function (n) { set(n); return window.__plate.ready; },
+      pointer: function (x, y) { inst.pointer(x, y); },
+      leave: function () { inst.leave(); },
+      step: function (ms) { inst.step(ms); },
+      instance: inst,
+    };
+  }
+  pick.addEventListener('change', function () { set(pick.value); });
+  function nudge(d) { var i = Plate.PRESET_NAMES.indexOf(pick.value); set(Plate.PRESET_NAMES[(i + d + Plate.PRESET_NAMES.length) % Plate.PRESET_NAMES.length]); }
+  document.getElementById('prev').addEventListener('click', function () { nudge(-1); });
+  document.getElementById('next').addEventListener('click', function () { nudge(1); });
+  set(q.get('p') && Plate.PRESET_NAMES.indexOf(q.get('p')) >= 0 ? q.get('p') : 'graphite-violet');
+  // ?at=x,y holds the pointer there and lets the lift settle (for posters and checks)
+  var at = (q.get('at') || '').split(',').map(Number);
+  inst.ready.then(function () {
+    if (at.length === 2 && at.every(isFinite)) { inst.pointer(at[0], at[1]); inst.step(1200); }
+    document.body.setAttribute('data-plate-ready', '1');
+  });
+})();
+</script>
+</body>
+</html>

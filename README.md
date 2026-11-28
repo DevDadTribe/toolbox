@@ -36,7 +36,8 @@ If a tool saves you an hour, give the repo a star. It is how more people find it
 
 | Tool | What it does | How to start it |
 |---|---|---|
-| `ambient-effects` | 74 animated halo backgrounds for a hero, sign-in screen or video: a soft light follows the mouse and lights dashes, dots, hearts, stars or colour waves. Gallery, screenshots, one-line mount, no libraries. | `put a halo background behind this hero` |
+| `ambient-effects` | Animated backgrounds for a hero, sign-in screen or video: 73 halo looks (a soft light follows the mouse and lights dashes, dots, hearts, stars or colour waves), 14 glyph looks (gusts of light over tiny code characters, water rings, rain, flow strokes), and 119 ready-made mixes with our own footage. Gallery, screenshots, one-line mount, no libraries. | `put a halo background behind this hero` |
+| `plate-effects` | A tilted plate of tiles behind a hero (hex, octagon, cubes, triangles, slants, capsules): the far side of the plate rises as one block under the mouse, and the page's headline is printed on the tiles and breaks along their edges. 15 looks, 2D canvas only. | `put a hex tile plate behind this headline` |
 | `web-design` | Pages that look designed, not generated: read the design guide first, look at real examples, use free component libraries, check at phone and desktop width. | `redesign this landing page` |
 | `motion-design` | One set of motion numbers for the site and the video: timing, curves, stagger, captions, sound, and a frame-by-frame review. | `animate this section` |
 | `brief-builder` | Turns your description into a brief with checks the work must pass, then grades the result before showing it. | `write yourself a brief, then build it` |

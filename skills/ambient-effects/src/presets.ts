@@ -1,10 +1,18 @@
 // The catalogue. Each preset is a name the owner can say: "add the water-binary background".
 import { mountHaloField, type HaloPalette } from './effects/halo-field';
-import type { AmbientHandle } from './types';
+import { mountGlyphWind, CHARSETS } from './effects/glyph-wind';
+import { mountGlyphWater } from './effects/glyph-water';
+import { mountGlyphRain } from './effects/glyph-rain';
+import { mountFlowField } from './effects/flow-field';
+import { mountCursorFlashlight } from './effects/cursor-flashlight';
+import type { AmbientRefusal } from './core/a11y';
+import type { AmbientHandle, AmbientStats, AmbientStatus, CalmZone } from './types';
+
+export type PresetEffect = 'halo-field' | 'glyph-wind' | 'glyph-water' | 'glyph-rain' | 'flow-field' | 'cursor-flashlight';
 
 export interface Preset {
   name: string;
-  effect: 'halo-field';
+  effect: PresetEffect;
   title: string;
   blurb: string;
   mount: (host: HTMLElement, overrides?: Record<string, unknown>) => AmbientHandle;
@@ -210,15 +218,86 @@ export const PRESETS: Preset[] = [
     mount: (h, o) => mountHaloField(h, { ...WAVE_BASE, wave: { amp: 0.09, cycles: 1.3, strands: 2, gap: 0, bend: 0.6, harmonic: 0.55, floor: 0.32 }, palette: HALO.champagne, colorMode: 'fade', colorScale: 1.2, hueSpeed: 0.01, turn: 'along', shape: 'needle', aspect: 0.18, size: 14, wobble: 0.1, band: 40, edge: 14, glow: 0.2, twinkle: 0.2, strength: 0.3, ...o }) },
   { name: 'halo-wave-graphite-grid', effect: 'halo-field', title: 'Graphite grid', blurb: 'A tidy grid of short dashes in silver tones that the wave rolls through. Quiet and exact.',
     mount: (h, o) => mountHaloField(h, { ...WAVE_BASE, palette: HALO.silver, colorMode: 'fade', colorScale: 1, layout: 'grid', spacing: 18, size: 9, wobble: 0.12, push: 12, ...o }) },
+  // ---- glyph backgrounds: tiny characters, dots, strokes or shapes on a fine grid (2026-11-28) ----
+  { name: 'wind-mixed', effect: 'glyph-wind', title: 'Glyph wind', blurb: 'A fine grid of tiny letters and digits, nearly all dark. Soft gusts of light travel across on a slight diagonal, bending and curling, with thin streaks; the brightest spots turn faintly blue. Like wind over water.',
+    mount: (h, o) => mountGlyphWind(h, { charset: CHARSETS.mixed, ...o }) },
+  { name: 'wind-figured', effect: 'glyph-wind', title: 'Glyph wind, figured', blurb: 'The same wind over ones and zeros with a few letters mixed in, a little sparser. For data, AI and developer pages.',
+    mount: (h, o) => mountGlyphWind(h, { charset: CHARSETS.figured, fill: 0.4, ...o }) },
+  { name: 'wind-azure', effect: 'glyph-wind', title: 'Glyph wind, azure', blurb: 'The wind over letters only, with the glow in a strong blue. For blue heroes and sign-in screens.',
+    mount: (h, o) => mountGlyphWind(h, { charset: CHARSETS.letters, glow: { dark: '#5b82fa', light: '#3a63f0' }, ...o }) },
+  { name: 'wind-chunky', effect: 'glyph-wind', title: 'Glyph wind, chunky', blurb: 'Cells and type about twice the size, a slower flicker: a terminal seen across a room.',
+    mount: (h, o) => mountGlyphWind(h, { charset: CHARSETS.mixed, cellCss: 13, fontSizeCss: 18, flick: 0.5, ...o }) },
+  { name: 'water-binary', effect: 'glyph-water', title: 'Glyph water', blurb: 'No wind. Ones and zeros that light only where rings pass: one from every click, and a slow drip somewhere random every few seconds.',
+    mount: (h, o) => mountGlyphWater(h, { charset: CHARSETS.binary, ...o }) },
+  { name: 'water-dots', effect: 'glyph-water', title: 'Water dots', blurb: 'The same rings lighting a grid of small dots instead of characters.',
+    mount: (h, o) => mountGlyphWater(h, { mark: 'dot', cellCss: 9, rest: 0.14, ...o }) },
+  { name: 'rain-hex', effect: 'glyph-rain', title: 'Hex rain', blurb: 'No gusts. Thin columns of hex digits drift slowly downward, lit in vertical streaks with a brighter head.',
+    mount: (h, o) => mountGlyphRain(h, { charset: CHARSETS.hex, ...o }) },
+  { name: 'rain-sparse', effect: 'glyph-rain', title: 'Sparse rain', blurb: 'A few falling columns, larger type, lots of dark between. The calmest rain.',
+    mount: (h, o) => mountGlyphRain(h, { charset: CHARSETS.hex, cellCss: 11, fontSizeCss: 15, density: 0.1, rainLength: 220, ...o }) },
+  { name: 'flow-strokes', effect: 'flow-field', title: 'Flow strokes', blurb: 'The wind field drawn as short strokes, each pointing along the local flow; strokes facing the light catch a little more of it, so they shimmer as the flow turns. No characters.',
+    mount: (h, o) => mountFlowField(h, { mark: 'stroke', cellCss: 10, ...o }) },
+  { name: 'flow-dots', effect: 'flow-field', title: 'Flow dots', blurb: 'The wind field lighting a grid of dots. The quietest of the family.',
+    mount: (h, o) => mountFlowField(h, { mark: 'dot', cellCss: 9, strength: 0.18, ...o }) },
+  { name: 'shapes-wind', effect: 'glyph-wind', title: 'Shapes in the wind', blurb: 'Each cell shows one of five tiny shapes (circle, rounded square, triangle, diamond, ring), stepping through them on the flicker and turned to face the flow.',
+    mount: (h, o) => mountGlyphWind(h, { mark: 'shape', cellCss: 10, ...o }) },
+  { name: 'shapes-water', effect: 'glyph-water', title: 'Shapes on water', blurb: 'The same five shapes, lit only by rings from clicks and slow drips.',
+    mount: (h, o) => mountGlyphWater(h, { mark: 'shape', cellCss: 10, ...o }) },
+  { name: 'flashlight-grid', effect: 'cursor-flashlight', title: 'Flashlight grid', blurb: 'A plain 2D-canvas look, no WebGL: a still grid of dim characters, and a soft round beam follows the mouse and brightens what is under it. A click sends one ring. Draws nothing while idle. The fallback when WebGL2 is refused.',
+    mount: (h, o) => mountCursorFlashlight(h, { ...o }) },
+  { name: 'flashlight-binary', effect: 'cursor-flashlight', title: 'Flashlight, binary', blurb: 'The flashlight over a denser grid of ones and zeros, with a wider beam.',
+    mount: (h, o) => mountCursorFlashlight(h, { charset: CHARSETS.binary, cellCss: 7, fontSizeCss: 9, beam: 220, ...o }) },
 ];
 
 export function presetByName(name: string): Preset | undefined {
   return PRESETS.find((p) => p.name === name);
 }
 
-/** Mount by preset name. When WebGL2 is refused the handle reports why and draws nothing. */
-export function mountAmbient(name: string, host: HTMLElement, overrides: Record<string, unknown> = {}): AmbientHandle {
+/** Refusals that mean "this browser cannot draw WebGL here"; the 2D flashlight can still draw. */
+const FALLBACK_ON: ReadonlySet<AmbientStatus> = new Set<AmbientRefusal>(['no-webgl2', 'software-renderer', 'shader-link-failed', 'shader-link-timeout', 'mount-error']);
+/** Options that mean the same thing to every effect, so they carry over to the fallback. */
+const CARRY = ['theme', 'seed', 'strength', 'zIndex', 'idleSleepS', 'heartEvery', 'color', 'glow'];
+
+/** Wraps a WebGL preset: if it reports a refusal, the flashlight takes its place on the same host. */
+class FallbackHandle implements AmbientHandle {
+  private inner: AmbientHandle;
+  private swapped = false;
+  constructor(private host: HTMLElement, private p: Preset, private overrides: Record<string, unknown>, private fallback: Preset) {
+    const user = overrides.onStatus as ((s: AmbientStatus) => void) | undefined;
+    const onStatus = (s: AmbientStatus) => { user?.(s); if (FALLBACK_ON.has(s)) queueMicrotask(() => this.swap()); };
+    this.inner = p.mount(host, { ...overrides, onStatus });
+    if (FALLBACK_ON.has(this.inner.status)) this.swap();
+  }
+  private swap() {
+    if (this.swapped || this.inner.status === 'destroyed') return;
+    this.swapped = true;
+    const carry: Record<string, unknown> = {};
+    for (const k of CARRY) if (k in this.overrides) carry[k] = this.overrides[k];
+    if (this.overrides.onStatus) carry.onStatus = this.overrides.onStatus;
+    this.inner = this.fallback.mount(this.host, carry);
+  }
+  /** The preset actually drawing: the one asked for, or the fallback. */
+  get preset(): string { return this.swapped ? this.fallback.name : this.p.name; }
+  get status(): AmbientStatus { return this.inner.status; }
+  destroy() { this.swapped = true; this.inner.destroy(); }
+  wake() { this.inner.wake(); }
+  redraw() { this.inner.redraw(); }
+  advance(s: number) { this.inner.advance(s); }
+  seek(s: number) { this.inner.seek(s); }
+  tap(x: number, y: number, f?: number) { this.inner.tap(x, y, f); }
+  setCalm(z: CalmZone | null) { this.inner.setCalm(z); }
+  stats(): AmbientStats { return this.inner.stats(); }
+}
+
+/**
+ * Mount by preset name. When a WebGL preset is refused (no WebGL2, a software renderer, a shader
+ * that will not link), the 2D `flashlight-grid` takes its place, unless `fallback` is false; then
+ * the handle reports why on `status` and draws nothing. Forced colours and more contrast still
+ * draw nothing at all.
+ */
+export function mountAmbient(name: string, host: HTMLElement, overrides: Record<string, unknown> = {}, fallback = true): AmbientHandle {
   const p = presetByName(name);
   if (!p) throw new Error(`unknown ambient preset: ${name}`);
-  return p.mount(host, overrides);
+  if (!fallback || p.effect === 'cursor-flashlight') return p.mount(host, overrides);
+  return new FallbackHandle(host, p, overrides, presetByName('flashlight-grid')!);
 }

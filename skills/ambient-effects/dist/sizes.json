@@ -1,14 +1,42 @@
 {
   "ambient-effects.js": {
-    "bytes": 62194,
-    "gzip": 20835
+    "bytes": 96086,
+    "gzip": 29348
   },
   "ambient-effects.iife.js": {
-    "bytes": 62682,
-    "gzip": 21075
+    "bytes": 96582,
+    "gzip": 29598
   },
   "halo-field.js": {
     "bytes": 37012,
     "gzip": 13663
+  },
+  "glyph-wind.js": {
+    "bytes": 28491,
+    "gzip": 10562
+  },
+  "glyph-water.js": {
+    "bytes": 28492,
+    "gzip": 10555
+  },
+  "glyph-rain.js": {
+    "bytes": 28513,
+    "gzip": 10562
+  },
+  "flow-field.js": {
+    "bytes": 28491,
+    "gzip": 10558
+  },
+  "cursor-flashlight.js": {
+    "bytes": 11674,
+    "gzip": 4435
+  },
+  "mix.js": {
+    "bytes": 172310,
+    "gzip": 51986
+  },
+  "mix.iife.js": {
+    "bytes": 172722,
+    "gzip": 52161
   }
 }

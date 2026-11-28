@@ -1,0 +1,10 @@
+{
+  "plate-effects.js": {
+    "bytes": 25280,
+    "gzip": 10623
+  },
+  "plate-effects.iife.js": {
+    "bytes": 25770,
+    "gzip": 10858
+  }
+}

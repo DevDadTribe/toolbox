@@ -13,8 +13,11 @@ pinned commit in its own frontmatter (`metadata.source` / `metadata.license` / `
 | [mattpocock/skills](https://github.com/mattpocock/skills) (2026-11-28) — `skills/code-review` smell list | `skills/code-smells/SKILL.md` | list adapted, wording ours |
 | [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) @ `b42a45a068` (2026-08-21) — `skills/i-have-adhd` | `skills/quick/SKILL.md` (Mode 1 rules) | principles adapted |
 
-The derived files above stay under their upstream MIT licence. The design pack (ambient-effects, web-design, motion-design, brief-builder, app-structure, blender,
-product-studio-lighting) is original DevTribe Labs work: no third-party code, footage or photos.
+The derived files above stay under their upstream MIT licence. The design pack (ambient-effects, plate-effects, web-design, motion-design, brief-builder, app-structure,
+blender, product-studio-lighting) is original DevTribe Labs work, including the footage in
+`skills/ambient-effects/footage/`. No third-party code, footage or photos are in it. The optional
+`nature-*` clips are downloaded by the user from Pexels under the Pexels licence and are not part
+of this repository.
 
 Everything else in this repository
 (our own skills, both output styles, scripts, tests, manifests) is original work by DevTribe Labs,

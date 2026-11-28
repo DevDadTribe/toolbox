@@ -1,5 +1,33 @@
 # Catalogue: presets, screenshots and measured cost
 
+## Glyph backgrounds (14)
+
+Screenshots: `screenshots/<preset>-dark.jpg` and `-light.jpg`, the effect layer alone at 1440x900
+CSS px (device pixel ratio 2, saved at 1440x900), `seed: 7`, drawn with `seek(40)` (`seek(41.3)` for
+the water presets, so a drip ring is running) in Brave with a GPU renderer. No mouse, no clicks, so
+they show the resting look; the calm zone above the centre is in every one. Grid sizes at
+1440x900. Cost read in the same browser: about 0.12 to 0.15 ms of JavaScript per frame for the
+WebGL presets. NOT VERIFIED: GPU time and renderer CPU over a blank page.
+
+| Preset | Effect bundle (gzip) | Field and mark | Grid at 1440x900 | Notes |
+|---|---|---|---|---|
+| wind-mixed | glyph-wind, ~10 KB | wind, characters (letters and digits) | 222 x 70 | the reference look |
+| wind-figured | glyph-wind | wind, `0`/`1` with a few letters, `fill: 0.4` | 222 x 70 | sparser |
+| wind-azure | glyph-wind | wind, letters, glow `#5b82fa` | 222 x 70 | strong blue tint |
+| wind-chunky | glyph-wind | wind, characters, 13 px cells, 18 px type, `flick: 0.5` | 111 x 35 | big and slow |
+| water-binary | glyph-water, ~10 KB | rings only, `0`/`1` | 222 x 70 | a drip every ~2.6 s |
+| water-dots | glyph-water | rings only, dots, `rest: 0.14` | 160 x 100 | faint dot grid |
+| rain-hex | glyph-rain, ~10 KB | falling streaks, hex digits | 222 x 70 | 22% of columns |
+| rain-sparse | glyph-rain | falling streaks, hex, 11 px cells, 15 px type | 131 x 41 | 10% of columns |
+| flow-strokes | flow-field, ~10 KB | wind, strokes along the flow | 144 x 90 | strokes shimmer as they turn |
+| flow-dots | flow-field | wind, dots, `strength: 0.18` | 160 x 100 | quietest |
+| shapes-wind | glyph-wind | wind, five shapes facing the flow | 144 x 90 | shapes step on the flicker |
+| shapes-water | glyph-water | rings only, five shapes | 144 x 90 | |
+| flashlight-grid | cursor-flashlight, ~4.5 KB | 2D canvas, beam 150 px | 160 x 50 | the WebGL fallback; no frames while idle |
+| flashlight-binary | cursor-flashlight | 2D canvas, `0`/`1`, 7 px cells, beam 220 px | 206 x 65 | denser, wider beam |
+
+## Halo backgrounds
+
 Screenshots are the effect layer alone at 1440x900 CSS px (device pixel ratio 2), captured with
 the gallery's `__capture()` helper: `screenshots/<preset>-dark.jpg` and
 `screenshots/<preset>-light.jpg`. The page card is not in them.
@@ -7,7 +35,7 @@ the gallery's `__capture()` helper: `screenshots/<preset>-dark.jpg` and
 The 14 multicolor and 20 wave presets were added after these screenshots; open the gallery to see
 them.
 
-## The classic presets
+### The classic presets
 
 Screenshots: `screenshots/halo-*-dark.jpg` and `-light.jpg`, the effect layer alone at 1440x900
 (dpr 2), captured with the gallery's `__capture()` in headless Brave (Metal GPU), 3.5 s
