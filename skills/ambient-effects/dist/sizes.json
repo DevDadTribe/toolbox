@@ -1,0 +1,14 @@
+{
+  "ambient-effects.js": {
+    "bytes": 62194,
+    "gzip": 20835
+  },
+  "ambient-effects.iife.js": {
+    "bytes": 62682,
+    "gzip": 21075
+  },
+  "halo-field.js": {
+    "bytes": 37012,
+    "gzip": 13663
+  }
+}

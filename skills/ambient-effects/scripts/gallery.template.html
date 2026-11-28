@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ambient effects gallery</title>
+<style>
+  :root { color-scheme: dark light; --bg: #0f1420; --fg: #e8ecf5; --muted: #7d88a4; --card: rgba(16,22,36,.72); --bar: rgba(10,14,24,.85); --line: rgba(128,140,170,.18); }
+  html[data-mode="light"] { --bg: #f6f8fc; --fg: #182238; --muted: #7a8498; --card: rgba(255,255,255,.72); --bar: rgba(246,248,252,.88); --line: rgba(60,70,100,.14); }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  .bar { position: fixed; inset: 0 0 auto 0; z-index: 5; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+         padding: 10px 14px; background: var(--bar); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .bar button { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: #5b82fa; border-color: #5b82fa; color: #fff; }
+  .bar .sp { flex: 1; }
+  .stage { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden;
+           color: var(--muted); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .card { position: relative; z-index: 1; color: var(--fg); font-family: system-ui, -apple-system, sans-serif;
+          background: var(--card); backdrop-filter: blur(8px); border: 1px solid var(--line);
+          border-radius: 16px; padding: 28px 32px; max-width: 540px; text-align: center; }
+  .card h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.01em; }
+  .card p { margin: 0 0 14px; color: var(--muted); font-size: 15px; }
+  .card button { font: inherit; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; }
+  .stats { position: fixed; right: 12px; bottom: 10px; z-index: 5; font: 12px/1.5 ui-monospace, Menlo, monospace; color: var(--muted);
+           background: var(--bar); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; white-space: pre; }
+  .tip { position: fixed; left: 14px; bottom: 10px; z-index: 5; font-size: 12px; color: var(--muted); max-width: 46vw; }
+</style>
+</head>
+<body>
+<nav class="bar" id="bar"><span class="sp"></span><button type="button" id="theme">Theme: dark</button></nav>
+<section class="stage" id="stage">
+  <div class="card">
+    <h1 id="title">Ambient effects</h1>
+    <p id="blurb">Pick one above.</p>
+    <button type="button" id="cta">A button (never ripples)</button>
+  </div>
+</section>
+<div class="tip">Move the mouse. Click the empty area. Every third click is a heart. Sleeps to a still frame after 3 minutes idle.</div>
+<pre class="stats" id="stats"></pre>
+<script>__BUNDLE__</script>
+<script>
+(() => {
+  const bar = document.getElementById('bar');
+  const stage = document.getElementById('stage');
+  const statsEl = document.getElementById('stats');
+  let handle = null, current = null;
+  const buttons = new Map();
+  for (const p of Ambient.PRESETS) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = p.name; b.title = p.title + ' - ' + p.blurb;
+    b.addEventListener('click', () => select(p.name, true));
+    bar.insertBefore(b, bar.querySelector('.sp'));
+    buttons.set(p.name, b);
+  }
+  function select(name, pushHash) {
+    const p = Ambient.presetByName(name);
+    if (!p) return;
+    if (handle) handle.destroy();
+    current = name;
+    for (const [n, b] of buttons) b.setAttribute('aria-pressed', String(n === name));
+    document.getElementById('title').textContent = p.title;
+    document.getElementById('blurb').textContent = p.blurb;
+    handle = p.mount(stage, { gpuTimer: true });
+    window.__ambient = { handle, name, select, theme: setTheme };
+    if (pushHash) writeHash();
+  }
+  function setTheme(mode) {
+    document.documentElement.dataset.mode = mode;
+    document.getElementById('theme').textContent = 'Theme: ' + mode;
+    if (current) writeHash();
+  }
+  function writeHash() {
+    history.replaceState(null, '', '#preset=' + current + '&theme=' + document.documentElement.dataset.mode);
+  }
+  document.getElementById('theme').addEventListener('click', () => setTheme(document.documentElement.dataset.mode === 'dark' ? 'light' : 'dark'));
+  const q = new URLSearchParams(location.hash.slice(1));
+  const theme = q.get('theme');
+  if (theme === 'light' || theme === 'dark') setTheme(theme);
+  select(q.get('preset') || Ambient.PRESETS[0].name, false);
+  setInterval(() => {
+    if (!handle) return;
+    const s = handle.stats();
+    statsEl.textContent = `${current}\nstatus ${s.status}\ngrid ${s.cols}x${s.rows}\nframes ${s.frames}\ndraw ${s.avgDrawMs.toFixed(2)} ms cpu\ngpu ${s.avgGpuMs < 0 ? 'n/a' : s.avgGpuMs.toFixed(2) + ' ms'}\ncadence ${s.cadenceMs} ms\nwind t ${s.windTime.toFixed(1)} s\ntaps ${s.taps} wakes ${s.wakes}`;
+  }, 500);
+  // Full-size capture of the effect layer alone (the DOM card is not included): the WebGL
+  // buffer is still intact right after a synchronous redraw in the same task.
+  window.__capture = async function (name, w = 1440, h = 900) {
+    if (!handle) return 'no handle';
+    handle.advance(0.001);
+    const src = stage.querySelector('.ambient-layer canvas');
+    const out = document.createElement('canvas'); out.width = w; out.height = h;
+    const c = out.getContext('2d');
+    c.fillStyle = getComputedStyle(document.body).backgroundColor; c.fillRect(0, 0, w, h);
+    c.globalAlpha = parseFloat(getComputedStyle(src.parentElement).opacity) || 1;
+    c.drawImage(src, 0, 0, w, h);
+    const data = out.toDataURL('image/png');
+    const r = await fetch('/capture?name=' + encodeURIComponent(name), { method: 'POST', body: data });
+    return r.text();
+  };
+  // Bench mode (#bench=1): cycles every preset with a blank baseline between, posting windows to /stat.
+  window.__bench = async function (settleMs = 4000, windowMs = 6000) {
+    const post = (o) => fetch('/stat', { method: 'POST', body: JSON.stringify({ t: Date.now(), ...o }) });
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+    const rows = [];
+    const measure = async (label) => {
+      await sleep(settleMs);
+      const f0 = handle ? handle.stats().frames : 0; const t0 = Date.now();
+      await post({ label, phase: 'start' });
+      await sleep(windowMs);
+      const s = handle ? handle.stats() : null;
+      const row = { label, seconds: (Date.now() - t0) / 1000, frames: s ? s.frames - f0 : 0, avgDrawMs: s ? s.avgDrawMs : 0, avgGpuMs: s ? s.avgGpuMs : -1, cadenceMs: s ? s.cadenceMs : 0, status: s ? s.status : 'none' };
+      rows.push(row);
+      await post({ label, phase: 'end', ...row });
+    };
+    const blank = () => { if (handle) { handle.destroy(); handle = null; } document.getElementById('title').textContent = 'baseline (no effect)'; };
+    blank(); await measure('baseline');
+    for (const p of Ambient.PRESETS) { select(p.name, false); await measure(p.name); blank(); await measure('baseline'); }
+    document.getElementById('title').textContent = 'bench done';
+    await post({ label: 'done', phase: 'done', rows });
+    return rows;
+  };
+  if (q.get('bench') === '1') setTimeout(() => window.__bench(), 1500);
+})();
+</script>
+</body>
+</html>

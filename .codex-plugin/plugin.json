@@ -1,6 +1,6 @@
 {
   "name": "toolbox",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "DevDad's Toolbox: free AI coding skills for Claude Code, Codex and Cursor. Plan before you build, review with three models, answer in plain English. Pure Markdown plus small scripts: no accounts, no keys.",
   "author": {
     "name": "DevDad (DevTribe Labs)",

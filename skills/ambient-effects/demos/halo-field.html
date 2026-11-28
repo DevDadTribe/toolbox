@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halo field</title>
+<style>
+  :root { color-scheme: dark light; --bg: #0f1420; --fg: #e8ecf5; --muted: #6b7691; --card: rgba(16,22,36,.72); }
+  html[data-mode="light"] { --bg: #f6f8fc; --fg: #182238; --muted: #7a8498; --card: rgba(255,255,255,.72); }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .hero { position: relative; min-height: 100vh; display: grid; place-items: center; overflow: hidden;
+          color: var(--muted); font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .card { position: relative; z-index: 1; color: var(--fg); font-family: system-ui, -apple-system, sans-serif;
+          background: var(--card); backdrop-filter: blur(8px); border: 1px solid rgba(128,140,170,.18);
+          border-radius: 16px; padding: 28px 32px; max-width: 520px; text-align: center; }
+  .card h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -0.01em; }
+  .card p { margin: 0 0 16px; color: var(--muted); font-size: 15px; }
+  .card button { font: inherit; padding: 10px 16px; border-radius: 10px; border: 1px solid rgba(128,140,170,.3); background: transparent; color: inherit; cursor: pointer; }
+  .tip { position: fixed; left: 16px; bottom: 12px; z-index: 2; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<section class="hero" id="hero">
+  <div class="card">
+    <h1>Halo field</h1>
+    <p>Tiny dashes that grow where a soft halo passes. Move the mouse; click empty ground three times.</p>
+    <button type="button" id="theme">Toggle theme</button>
+  </div>
+</section>
+<div class="tip">Move the mouse. Click the empty area. The third click is a heart. Clicking the button never ripples.</div>
+<script>"use strict";var Ambient=(()=>{var G=Object.defineProperty;var fe=Object.getOwnPropertyDescriptor;var pe=Object.getOwnPropertyNames;var me=Object.prototype.hasOwnProperty;var be=(t,e)=>{for(var o in e)G(t,o,{get:e[o],enumerable:!0})},we=(t,e,o,s)=>{if(e&&typeof e=="object"||typeof e=="function")for(let a of pe(e))!me.call(t,a)&&a!==o&&G(t,a,{get:()=>e[a],enumerable:!(s=fe(e,a))||s.enumerable});return t};var ve=t=>we(G({},"__esModule",{value:!0}),t);var He={};be(He,{PRESETS:()=>q,mountAmbient:()=>de,mountHaloField:()=>r,presetByName:()=>X,scatter:()=>z});function Z(){return typeof window>"u"||!window.matchMedia?!0:window.matchMedia("(forced-colors: active)").matches||window.matchMedia("(prefers-contrast: more)").matches}function J(){return typeof window>"u"||!window.matchMedia?!0:window.matchMedia("(prefers-reduced-motion: reduce)").matches}var ge='a,button,input,textarea,select,label,summary,[contenteditable],[draggable="true"],[tabindex],[role="button"],[role="link"],[role="checkbox"],[role="radio"],[role="switch"],[role="tab"],[role="menuitem"],[role="option"],[role="slider"],[role="textbox"],[role="combobox"]';function $(t,e){if(!(t instanceof Element))return!1;let o=t.closest(ge);return!!o&&e.contains(o)}var ye=/swiftshader|llvmpipe|warp|basic render|software/i;function Q(t){let e=null;try{e=t.getContext("webgl2",{alpha:!0,antialias:!1,depth:!1,stencil:!1,premultipliedAlpha:!0,preserveDrawingBuffer:!1,powerPreference:"low-power",failIfMajorPerformanceCaveat:!0})}catch{e=null}if(!e)return"no-webgl2";let o="";try{let a=e.getExtension("WEBGL_debug_renderer_info");o=String(a?e.getParameter(a.UNMASKED_RENDERER_WEBGL):e.getParameter(e.RENDERER))}catch{o=""}if(ye.test(o))return"software-renderer";let s=!!e.getExtension("KHR_parallel_shader_compile");return{gl:e,parallel:s}}function ee(t,e,o){let s=t.createShader(t.VERTEX_SHADER),a=t.createShader(t.FRAGMENT_SHADER),i=t.createProgram();return!s||!a||!i?null:(t.shaderSource(s,e),t.shaderSource(a,o),t.compileShader(s),t.compileShader(a),t.attachShader(i,s),t.attachShader(i,a),t.linkProgram(i),{program:i,vs:s,fs:a})}function te(t,e,o,s,a){let i=o?t.getExtension("KHR_parallel_shader_compile"):null,h=performance.now();return new Promise(l=>{let p=()=>{if(t.isContextLost())return l("shader-link-failed");if(i&&e.some(n=>!t.getProgramParameter(n.program,i.COMPLETION_STATUS_KHR))){if(performance.now()-h>s)return l("shader-link-timeout");setTimeout(p,50);return}for(let u of e)if(!t.getProgramParameter(u.program,t.LINK_STATUS))return a?.((t.getProgramInfoLog(u.program)||"")+`
+`+(t.getShaderInfoLog(u.vs)||"")+`
+`+(t.getShaderInfoLog(u.fs)||"")),l("shader-link-failed");l(!0)};p()})}var D=48,xe=2.4,R=6,I=3.6,W=class{constructor(e){this.o=e;this.wakes=[];this.taps=[];this.lastX=NaN;this.lastY=NaN;this.lastT=0;this.speed=0;this.clicks=0;this.off=[];let o=i=>{i.pointerType==="mouse"&&(this.o.onWake(),this.move(i.clientX,i.clientY,i.timeStamp/1e3))},s=i=>{if(this.o.onWake(),i.button!==0||i.pointerType!=="mouse"||$(i.target,this.o.clickTarget))return;let h=this.o.rect();this.clicks++;let l=this.o.heartEvery??3,p=l>0&&this.clicks%l===0;this.tap(i.clientX-h.left,i.clientY-h.top,p?-1.15:1,i.timeStamp/1e3)},a=()=>this.o.onWake();window.addEventListener("pointermove",o,{passive:!0}),this.o.clickTarget.addEventListener("pointerdown",s),window.addEventListener("keydown",a,{passive:!0}),this.off.push(()=>window.removeEventListener("pointermove",o),()=>this.o.clickTarget.removeEventListener("pointerdown",s),()=>window.removeEventListener("keydown",a))}destroy(){for(let e of this.off)e();this.off=[]}tap(e,o,s,a){this.taps.push({x:e,y:o,t0:a,force:s}),this.taps.length>R&&this.taps.splice(0,this.taps.length-R)}move(e,o,s){if(Number.isNaN(this.lastX)){this.lastX=e,this.lastY=o,this.lastT=s,this.speed=0;return}let a=s-this.lastT;if(a>.25){this.lastX=e,this.lastY=o,this.lastT=s,this.speed=0;return}let i=e-this.lastX,h=o-this.lastY,l=Math.hypot(i,h);if(l<18||a<.035)return;let p=l/Math.max(a,.001),u=1-Math.exp(-a/.08);this.speed+=(p-this.speed)*u;let n=Math.min(1,Math.max(0,(this.speed-60)/740)),k=n*n*(3-2*n)*(this.o.stirAmount??1)*l/(l+90),b=this.o.rect();k>=.04&&(this.wakes.push({mx:(this.lastX+e)/2-b.left,my:(this.lastY+o)/2-b.top,dx:i/l,dy:h/l,half:l/2,force:k,t0:s}),this.wakes.length>D&&this.wakes.splice(0,this.wakes.length-D)),this.lastX=e,this.lastY=o,this.lastT=s}prune(e){return this.taps=this.taps.filter(o=>e-o.t0<I),this.wakes=this.wakes.filter(o=>e-o.t0<xe),{taps:this.taps.length>0,wakes:this.wakes.length>0}}pack(e,o,s,a){for(let h=0;h<this.taps.length;h++){let l=this.taps[h];o.set([l.x,l.y,e-l.t0,l.force],h*4)}let i=this.wakes.length;for(let h=0;h<i;h++){let l=this.wakes[h],p=Math.max(0,e-l.t0),u=l.force*Math.min(1,(h+1+D-i)/8)*(1-Math.exp(-p/.05))*Math.exp(-p/.65);s.set([l.mx,l.my,l.dx,l.dy],h*4),a.set([l.half,u,50+40*p],h*3)}return{taps:this.taps.length,wakes:i}}};var P=class{constructor(e,o){this.o=e;this.wind=0;this.reveal=0;this.resume=1;this.calm=0;this.slowed=!1;this.asleep=!1;this.hidden=!1;this.firstDraw=-1;this.lateFlags=[];this.stallRun=0;this.slowStrikes=0;this.fadeMs=6e4;this.resumeStart=-1;this.fence=null;this.fenceBehind=0;this.frameNo=0;this.lastInteraction=o}wake(e){this.lastInteraction=e,(this.asleep||this.calm>0)&&(this.resumeStart=e,this.resume=0),this.asleep=!1}cadence(e){return e?10:this.slowed?83:40}step(e,o,s){this.firstDraw<0&&(this.firstDraw=e);let a=Math.min(o,.25),i=Math.min(1,(e-this.firstDraw)/this.o.revealS);if(this.reveal=i*i*(3-2*i),this.resumeStart>=0){let u=Math.min(1,(e-this.resumeStart)/this.o.resumeEaseS);this.resume=u*u*(3-2*u),u>=1&&(this.resumeStart=-1)}let h=e-this.lastInteraction,l=Math.min(1,Math.max(0,(h-this.o.idleSleepS)/this.o.calmEaseS));this.calm=l*l*(3-2*l);let p=a*this.reveal*this.resume*(1-this.calm);return this.wind+=p,this.calm>=1&&!s&&(this.asleep=!0),p}observe(e,o){this.frameNo++;let s=o>17;this.fence&&(e.getSyncParameter(this.fence,e.SYNC_STATUS)===e.UNSIGNALED?(this.fenceBehind++,this.fenceBehind>=2&&(s=!0)):(this.fenceBehind=0,e.deleteSync(this.fence),this.fence=null)),!this.fence&&this.frameNo%4===0&&(this.fence=e.fenceSync(e.SYNC_GPU_COMMANDS_COMPLETE,0)),this.lateFlags.push(s),this.lateFlags.length>10&&this.lateFlags.shift();let a=this.lateFlags.filter(Boolean).length;a>=5?(this.slowed?this.slowStrikes++:(this.slowed=!0,this.slowStrikes=1),this.lateFlags=[],this.slowStrikes>=2&&this.fadeOut()):a===0&&this.lateFlags.length===10&&(this.slowed=!1),this.stallRun=o>50?this.stallRun+1:0,this.stallRun>=3&&this.fadeOut()}fadeOut(){this.lateFlags=[],this.stallRun=0,this.slowStrikes=0;let e=this.fadeMs;this.fadeMs=Math.min(48e4,this.fadeMs*2),this.o.onFade(e)}injectLate(e,o){for(let s=0;s<o;s++)this.observe(e,30)}};var H=null;function L(t){if(!H){let o=document.createElement("canvas");o.width=1,o.height=1,H=o.getContext("2d",{willReadFrequently:!0})}if(!H)return[.5,.5,.5];H.clearRect(0,0,1,1),H.fillStyle="#000",H.fillStyle=t,H.fillRect(0,0,1,1);let e=H.getImageData(0,0,1,1).data;return[e[0]/255,e[1]/255,e[2]/255]}function ae(t){if(t!=="auto")return t==="dark";let e=document.documentElement,o=e.getAttribute("data-mode")||e.getAttribute("data-theme");return o==="dark"?!0:o==="light"?!1:e.classList.contains("dark")?!0:e.classList.contains("light")?!1:!!window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches}function oe(t){let e=window.matchMedia?window.matchMedia("(prefers-color-scheme: dark)"):null,o=new MutationObserver(t);return o.observe(document.documentElement,{attributes:!0,attributeFilter:["data-mode","data-theme","class","style"]}),e?.addEventListener("change",t),()=>{o.disconnect(),e?.removeEventListener("change",t)}}function se(t,e){if(e)return L(e);let o=getComputedStyle(t).color||"rgb(128,128,128)";return L(o)}var ie=`
+float h31(vec3 p) {
+  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+float vnoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  vec3 u = f * f * (3.0 - 2.0 * f);
+  float a = mix(mix(h31(i), h31(i + vec3(1,0,0)), u.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), u.x), u.y);
+  float b = mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), u.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), u.x), u.y);
+  return mix(a, b, u.z) * 2.0 - 1.0;
+}
+float heartDist(vec2 p) {
+  p.y = -p.y + 0.6;
+  p.x = abs(p.x);
+  if (p.y + p.x > 1.0) return length(p - vec2(0.25, 0.75)) - 0.3536;
+  vec2 b = p - 0.5 * max(p.x + p.y, 0.0);
+  return sqrt(min(dot(p - vec2(0.0, 1.0), p - vec2(0.0, 1.0)), dot(b, b))) * sign(p.x - p.y);
+}
+`,re=`#version 300 es
+precision highp float;
+
+layout(location=0) in vec4 aRest;   // x, y in CSS px; two seeds in 0..1
+uniform vec2 uCanvas;               // CSS px
+uniform float uT;                   // field clock, seconds
+uniform vec4 uHalo[6];              // x, y (CSS px), radius (CSS px), strength (negative = opposite charge)
+uniform int uHaloCount;
+uniform int uHaloShape;             // 0 ring, 1 heart, 2 star, 3 square, 4 line, 5 cross, 6 wave
+uniform vec4 uWave;                 // wave: amplitude px, cycles across the width, speed rad/s, strands 1..5
+uniform vec4 uWaveB;                // wave: resting line y px, bend toward the halo 0..1, bend spread px, far light 0..1
+uniform vec4 uWaveC;                // wave: strand gap px, tilt px, second harmonic 0..1, amplitude breathing 0..1
+uniform float uBand, uEdge, uPush, uPull, uSwirl, uInner, uPatch, uRest, uDrift, uTwinkle;
+uniform float uSize, uAspect, uHeading, uWobble, uSpin, uGlow;
+uniform int uTurn;                  // 0 radial, 1 orbit, 2 flow, 3 heading, 4 inward, 5 dipole, 6 spin, 7 along the wave
+uniform int uShape;                 // mark shape; 10 = mixed (picked per mark)
+uniform vec2 uFall;                 // constant drift, CSS px per second, wraps at the edges
+uniform vec4 uCalm;
+uniform float uReveal;
+uniform int uTapCount;
+uniform vec4 uTap[6];               // x, y, age, force (negative = heart)
+uniform float uTapSpeed, uTapPush;
+uniform int uColorMode;             // 0 noise, 1 angle, 2 distance, 3 cycle, 4 per mark, 5 across the width, 6 per wave strand, 7 smooth fade across the width
+uniform float uColorScale, uHueSpeed;
+
+out vec2 vPx;
+out vec2 vHalf;
+out float vLight;
+out float vHue;
+out float vWheel;
+flat out int vShape;
+
+${ie}
+
+float haloOff(vec2 d, float r, out vec2 dir) {
+  float len = length(d);
+  dir = len > 0.001 ? d / len : vec2(0.0, 1.0);
+  if (uHaloShape == 1) return heartDist(d / max(r, 1.0)) * r;
+  if (uHaloShape == 2) {
+    float a = atan(d.y, d.x);
+    float k = mix(0.55, 1.0, pow(0.5 + 0.5 * cos(5.0 * (a + 1.5708)), 2.0));
+    return (len - r * k) * 0.8;
+  }
+  if (uHaloShape == 3) {
+    vec2 q = abs(d) - vec2(r * 0.82);
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r * 0.18;
+  }
+  if (uHaloShape == 4) { dir = vec2(0.0, d.y >= 0.0 ? 1.0 : -1.0); return abs(d.y) - r * 0.06; }
+  if (uHaloShape == 5) {
+    if (abs(d.x) < abs(d.y)) { dir = vec2(d.x >= 0.0 ? 1.0 : -1.0, 0.0); return abs(d.x) - r * 0.05; }
+    dir = vec2(0.0, d.y >= 0.0 ? 1.0 : -1.0); return abs(d.y) - r * 0.05;
+  }
+  return len - r;
+}
+
+// A ribbon of light across the whole pane. Each strand is two sine waves plus slow noise, with
+// crests that travel left to right, and it bends toward the halo point (the mouse) inside a soft
+// window, so moving the mouse swings the wave rather than moving a circle.
+float waveY(float x, float s, float n, vec2 hc) {
+  float W = max(uCanvas.x, 1.0);
+  float k = 6.2832 * uWave.y / W;
+  float ph = s * 1.9;
+  float amp = uWave.x * (1.0 + uWaveC.w * sin(uT * 0.23 + s * 1.3));
+  float lane = (s - (n - 1.0) * 0.5) * uWaveC.x;
+  float y = uWaveB.x + uWaveC.y * (x / W - 0.5) + lane
+    + amp * ((1.0 - uWaveC.z) * sin(k * x - uT * uWave.z + ph) + uWaveC.z * sin(k * 2.31 * x + uT * uWave.z * 0.63 + ph * 1.7))
+    + vnoise(vec3(x * 0.0021, s * 3.1, uT * 0.09)) * amp * 0.35;
+  float dx = x - hc.x;
+  float near = exp(-dx * dx / (2.0 * uWaveB.z * uWaveB.z));
+  return mix(y, hc.y + lane * 0.35, uWaveB.y * near);
+}
+float waveOff(vec2 p, vec2 hc, out vec2 dir, out float gain, out float slope, out float strand) {
+  float n = clamp(floor(uWave.w + 0.5), 1.0, 5.0);
+  float best = 1e9, bs = 0.0, bi = 0.0;
+  for (int i = 0; i < 5; i++) {
+    float fs = float(i);
+    if (fs >= n) break;
+    float y0 = waveY(p.x, fs, n, hc);
+    float sl = (waveY(p.x + 3.0, fs, n, hc) - waveY(p.x - 3.0, fs, n, hc)) / 6.0;
+    float sd = (p.y - y0) * inversesqrt(1.0 + sl * sl);
+    if (abs(sd) < abs(best)) { best = sd; bs = sl; bi = fs; }
+  }
+  vec2 nrm = normalize(vec2(-bs, 1.0));
+  dir = best >= 0.0 ? nrm : -nrm;
+  slope = bs;
+  strand = (bi + 0.5) / n;
+  float dx = p.x - hc.x;
+  float sp = uWaveB.z * 1.4;
+  gain = mix(uWaveB.w, 1.0, exp(-dx * dx / (2.0 * sp * sp)));
+  return abs(best);
+}
+
+void main() {
+  int corner = gl_VertexID;
+  vec2 q = vec2(corner == 1 || corner == 2 || corner == 4 ? 1.0 : -1.0, corner == 2 || corner == 4 || corner == 5 ? 1.0 : -1.0);
+  float s0 = aRest.z, s1 = aRest.w;
+  float t = uT;
+
+  // falling or rising marks wrap round the pane
+  vec2 margin = vec2(24.0);
+  vec2 rest = mod(aRest.xy + uFall * t * (0.7 + 0.6 * s0) + margin, uCanvas + 2.0 * margin) - margin;
+
+  vec2 n = rest * 0.004;
+  vec2 drift = vec2(vnoise(vec3(n, t * 0.18)), vnoise(vec3(n + 17.3, t * 0.18))) * uDrift;
+  drift += vec2(vnoise(vec3(n * 5.0, t * 0.25 + 4.0)), vnoise(vec3(n * 5.0 + 9.1, t * 0.25))) * uDrift * 0.18;
+
+  float light = 0.0;
+  vec2 push = vec2(0.0);
+  vec2 nearest = rest + vec2(0.0, 1.0);
+  float best = 1e9, bestR = 1.0;
+  vec2 field = vec2(0.0);
+  float waveSlope = 0.0, waveStrand = 0.5;
+  for (int i = 0; i < 6; i++) {
+    if (i >= uHaloCount) break;
+    vec4 h = uHalo[i];
+    vec2 d = rest - h.xy;
+    vec2 dir;
+    float jitter = vnoise(vec3(rest * 0.03, t * 0.4)) * uEdge * 0.6;
+    float wg = 1.0;
+    float off;
+    if (uHaloShape == 6) {
+      float sl, st;
+      off = waveOff(rest, h.xy, dir, wg, sl, st) + jitter;
+      if (i == 0) { waveSlope = sl; waveStrand = st; }
+    } else off = haloOff(d, h.z, dir) + jitter;
+    float soft = 1.0 - smoothstep(0.0, uBand, abs(off));
+    float sharp = 1.0 - smoothstep(0.0, uEdge, abs(off));
+    float inside = 1.0 - smoothstep(-uEdge, uEdge, off);
+    float w = abs(h.w) * wg;
+    light = max(light, (soft * soft * 0.7 + sharp * sharp * sharp * 1.2 + inside * uInner) * w);
+    push += dir * pow(sharp, 0.75) * uPush * w;
+    float dist = length(d);
+    // a pull toward the centre, and a swirl round it, fading out past twice the radius
+    float near = 1.0 - smoothstep(0.0, h.z * 2.0, dist);
+    push -= dir * near * uPull * w;
+    push += vec2(-dir.y, dir.x) * near * uSwirl * w;
+    drift *= 1.0 + clamp(dist / max(uCanvas.x, 1.0), 0.0, 1.0) * 0.6;
+    field += sign(h.w) * d / max(dot(d, d), 400.0);
+    if (dist < best) { best = dist; nearest = h.xy; bestR = h.z; }
+  }
+  float pn = vnoise(vec3(rest * 0.0016 + 3.7, t * 0.12));
+  light += pow(clamp((pn + 0.55) * 0.62, 0.0, 1.0), 2.0) * uPatch;
+
+  for (int i = 0; i < 6; i++) {
+    if (i >= uTapCount) break;
+    vec4 tp = uTap[i];
+    float age = tp.z;
+    float r = age * uTapSpeed;
+    vec2 d = rest - tp.xy;
+    float dist = tp.w < 0.0 ? r * (1.0 + heartDist(d / max(r, 1.0))) : length(d);
+    float front = 1.0 - smoothstep(0.0, 34.0, abs(dist - r));
+    float fade = exp(-age * 1.1) * (1.0 - smoothstep(2.6, 3.6, age)) * min(abs(tp.w), 1.5);
+    light = max(light, front * fade * 1.4);
+    float dl = max(length(d), 0.001);
+    push += d / dl * front * fade * uPush * 0.8 * uTapPush;
+  }
+
+  float tw = 0.5 + 0.5 * sin(t * (1.3 + s0 * 3.1) + s1 * 6.2832);
+  light = max(light, uRest);
+  light *= mix(1.0, 0.25 + 0.75 * tw, uTwinkle);
+
+  if (uCalm.z > 0.0) {
+    vec2 c = (rest - uCalm.xy) / uCalm.zw;
+    light *= smoothstep(0.75, 1.15, length(c));
+  }
+  light *= uReveal;
+  light = clamp(light, 0.0, 1.6);
+
+  vec2 pos = rest + drift + push;
+
+  float ang;
+  vec2 away = pos - nearest;
+  if (uTurn == 0) ang = atan(away.y, away.x);
+  else if (uTurn == 1) ang = atan(away.y, away.x) + 1.5708;
+  else if (uTurn == 2) ang = vnoise(vec3(rest * 0.0025, t * 0.15)) * 3.1416;
+  else if (uTurn == 3) ang = uHeading;
+  else if (uTurn == 4) ang = atan(-away.y, -away.x);
+  else if (uTurn == 5) ang = atan(field.y, field.x);
+  else if (uTurn == 7) ang = atan(waveSlope, 1.0);
+  else ang = s1 * 6.2832 + t * (0.4 + s0) * max(uSpin, 0.3);
+  if (uTurn != 6) ang += vnoise(vec3(rest * 0.02, t * 0.42)) * uWobble + uSpin * t + (s1 - 0.5) * uWobble * 0.4;
+
+  int shape = uShape;
+  if (uShape == 10) {
+    int pick = int(floor(s1 * 6.0));
+    shape = pick == 0 ? 0 : pick == 1 ? 1 : pick == 2 ? 4 : pick == 3 ? 5 : pick == 4 ? 6 : 8;
+  }
+  float aspect = (shape == 0 || shape == 2 || shape == 3) ? uAspect : 1.0;
+  if (uShape == 10 && shape == 0) aspect = 0.3;
+
+  float len = uSize * smoothstep(0.08, 1.0, light) * (0.75 + 0.5 * s0);
+  float wid = len * aspect;
+  vec2 ax = vec2(cos(ang), sin(ang));
+  vec2 ay = vec2(-ax.y, ax.x);
+  vec2 half_ = vec2(len * 0.5, max(wid * 0.5, 0.6));
+  float pad = 1.0 + uGlow * max(half_.y, 1.5) * 4.0;
+  vec2 corner2 = q * (half_ + pad);
+  vec2 world = pos + ax * corner2.x + ay * corner2.y;
+
+  vPx = corner2;
+  vHalf = half_;
+  vLight = light;
+  vShape = shape;
+
+  float noiseHue = clamp(vnoise(vec3(rest * (0.0012 / max(uColorScale, 0.05)) + 41.3, t * 0.16)) * 0.95 + 0.5 + (s1 - 0.5) * 0.12, 0.0, 1.0);
+  float a = atan(rest.y - nearest.y, rest.x - nearest.x) / 6.2832 + 0.5;
+  float wheel = noiseHue;
+  float h = noiseHue;
+  if (uColorMode == 1) { wheel = fract(a + t * uHueSpeed); h = abs(wheel * 2.0 - 1.0); }
+  else if (uColorMode == 2) { h = clamp(best / max(bestR * 2.2, 1.0), 0.0, 1.0); wheel = h * 0.8; }
+  else if (uColorMode == 3) { wheel = fract(noiseHue * 0.6 + t * uHueSpeed); h = abs(wheel * 2.0 - 1.0); }
+  else if (uColorMode == 4) { h = s1; wheel = s1; }
+  else if (uColorMode == 5) { wheel = fract(rest.x / max(uCanvas.x, 1.0) * uColorScale - t * uHueSpeed + (s1 - 0.5) * 0.06); h = wheel; }
+  else if (uColorMode == 7) { h = 0.5 - 0.5 * cos(6.2832 * (rest.x / max(uCanvas.x, 1.0) * uColorScale * 0.5 - t * uHueSpeed) + (s1 - 0.5) * 0.3); wheel = h; }
+  else if (uColorMode == 6) { h = clamp(waveStrand + (s1 - 0.5) * 0.04, 0.0, 0.9999); wheel = h; }
+  vHue = h;
+  vWheel = wheel;
+
+  vec2 clip = world / uCanvas * 2.0 - 1.0;
+  gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
+  if (len < 0.35) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}`,ne=`#version 300 es
+precision highp float;
+in vec2 vPx;
+in vec2 vHalf;
+in float vLight;
+in float vHue;
+in float vWheel;
+flat in int vShape;
+uniform vec3 uC0;
+uniform vec3 uC1;
+uniform vec3 uC2;
+uniform float uMid;
+uniform float uAlpha;
+uniform float uGlow;
+uniform int uRainbow;
+uniform vec3 uSw[6];                 // swatches: up to six flat colours, no blending between them
+uniform int uSwN;
+uniform int uSwWheel;                // 1: pick by the turning wheel (angle, cycle); 0: by hue
+out vec4 outColor;
+
+${ie}
+
+float sdBox(vec2 p, vec2 b) { vec2 d = abs(p) - b; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
+float sdSeg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
+vec3 hsv(float h) { vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return mix(vec3(1.0), k, 0.72) * 0.95; }
+
+void main() {
+  vec2 p = vPx;
+  float L = vHalf.x, W = vHalf.y;
+  float d;
+  if (vShape == 1) d = length(p) - min(L, W);
+  else if (vShape == 2) d = (abs(p.x) / L + abs(p.y) / W - 1.0) * W;
+  else if (vShape == 3) { float k = (L - p.x) / (2.0 * L); d = max(-p.x - L, abs(p.y) - k * W * 2.0) * 0.8; }
+  else if (vShape == 4) { float R = L * 0.78; d = abs(length(p) - R) - L * 0.2; }
+  else if (vShape == 5) d = min(sdBox(p, vec2(L, L * 0.24)), sdBox(p, vec2(L * 0.24, L)));
+  else if (vShape == 6) { float a = atan(p.y, p.x); d = (length(p) - L * mix(0.42, 1.0, pow(0.5 + 0.5 * cos(5.0 * a), 3.0))) * 0.6; }
+  else if (vShape == 7) d = heartDist(vec2(p.y, -p.x) / L) * L;
+  else if (vShape == 8) d = min(sdSeg(p, vec2(-L * 0.45, -L * 0.8), vec2(L * 0.45, 0.0)), sdSeg(p, vec2(L * 0.45, 0.0), vec2(-L * 0.45, L * 0.8))) - L * 0.18;
+  else if (vShape == 9) { vec2 k = vec2(-0.866025, 0.5); vec2 h = abs(p); h -= 2.0 * min(dot(k, h), 0.0) * k; h -= vec2(clamp(h.x, -0.57735 * L, 0.57735 * L), L); d = length(h) * sign(h.y); }
+  else d = length(vec2(max(abs(p.x) - max(L - W, 0.0), 0.0), p.y)) - W;
+
+  float aa = max(fwidth(d), 0.35);
+  float cover = 1.0 - smoothstep(-aa, aa, d);
+  if (uGlow > 0.0) cover = max(cover, uGlow * 0.55 * exp(-max(d, 0.0) / max(W * 1.8, 1.5)));
+  float a = cover * smoothstep(0.08, 0.3, vLight) * uAlpha;
+  if (a < 0.01) discard;
+
+  vec3 col;
+  if (uSwN > 0) {
+    float k = uSwWheel == 1 ? vWheel : vHue;
+    int i = int(clamp(k, 0.0, 0.9999) * float(uSwN));
+    col = uSw[0];
+    for (int j = 1; j < 6; j++) if (j == i) col = uSw[j];
+  }
+  else if (uRainbow == 1) col = hsv(vWheel);
+  else col = vHue < uMid ? mix(uC0, uC1, vHue / uMid) : mix(uC1, uC2, (vHue - uMid) / (1.0 - uMid));
+  outColor = vec4(col * a, a);
+}`;var Se={dash:0,dot:1,needle:2,shard:3,ring:4,plus:5,star:6,heart:7,chevron:8,hex:9,mixed:10},ke={radial:0,orbit:1,flow:2,heading:3,inward:4,dipole:5,spin:6,along:7},Me={ring:0,heart:1,star:2,square:3,line:4,cross:5,wave:6},Te={noise:0,angle:1,distance:2,cycle:3,seed:4,across:5,strand:6,fade:7},le={dark:["#8ea6ff","#4f7dff","#b38cff"],light:["#2f5bea","#f04e64","#f5b301"],mid:.55};function he(t){let e=t>>>0;return()=>{e=e+1831565813>>>0;let o=e;return o=Math.imul(o^o>>>15,o|1),o^=o+Math.imul(o^o>>>7,o|61),((o^o>>>14)>>>0)/4294967296}}function z(t,e,o,s,a=12e3){let i=o/Math.SQRT2,h=Math.ceil(t/i),l=Math.ceil(e/i),p=new Int32Array(h*l).fill(-1),u=[],n=[],c=(m,T)=>{let M=u.length/2;u.push(m,T),n.push(M),p[Math.floor(T/i)*h+Math.floor(m/i)]=M};c(s()*t,s()*e);let k=o*o;for(;n.length&&u.length/2<a;){let m=Math.floor(s()*n.length),T=n[m],M=u[T*2],A=u[T*2+1],f=!1;for(let g=0;g<18;g++){let w=s()*Math.PI*2,y=o*(1+s()),C=M+Math.cos(w)*y,E=A+Math.sin(w)*y;if(C<0||E<0||C>=t||E>=e)continue;let Y=Math.floor(C/i),j=Math.floor(E/i),B=!0;for(let _=Math.max(0,j-2);B&&_<=Math.min(l-1,j+2);_++)for(let O=Math.max(0,Y-2);O<=Math.min(h-1,Y+2);O++){let N=p[_*h+O];if(N<0)continue;let V=u[N*2]-C,K=u[N*2+1]-E;if(V*V+K*K<k){B=!1;break}}if(B){c(C,E),f=!0;break}}f||(n[m]=n[n.length-1],n.pop())}let b=u.length/2,S=new Float32Array(b*4);for(let m=0;m<b;m++)S.set([u[m*2],u[m*2+1],s(),s()],m*4);return S}function ue(t,e,o,s,a,i=12e3){if(s==="scatter")return z(t,e,o,a,i);let h=[];if(s==="spiral"){let u=t/2,n=e/2,c=Math.hypot(t,e)/2+o,k=Math.min(i,Math.ceil(Math.PI*c*c/(o*o*.86)));for(let b=0;b<k;b++){let S=o*.55*Math.sqrt(b),m=b*2.39996323,T=u+Math.cos(m)*S,M=n+Math.sin(m)*S;T>-o&&M>-o&&T<t+o&&M<e+o&&h.push(T,M)}}else{let u=s==="hex"?o*.866:o;for(let n=0,c=o/2;c<e+o/2&&h.length/2<i;n++,c+=u){let k=s==="hex"&&n%2?o/2:0;for(let b=o/2+k;b<t+o/2;b+=o)h.push(b,c)}}let l=Math.min(i,h.length/2),p=new Float32Array(l*4);for(let u=0;u<l;u++)p.set([h[u*2],h[u*2+1],a(),a()],u*4);return p}var F=class{constructor(e){this.status=e}destroy(){}wake(){}redraw(){}advance(){}seek(){}tap(){}setCalm(){}stats(){return{status:this.status,cols:0,rows:0,frames:0,avgDrawMs:0,avgGpuMs:-1,cadenceMs:0,windTime:0,taps:0,wakes:0}}};function ce(t){try{return Z()?new F("forced-colors"):new U(t)}catch{return new F("mount-error")}}var U=class{constructor(e){this.o=e;this.status="mounting";this.prog=null;this.u={};this.vao=null;this.buf=null;this.count=0;this.hand=null;this.cssW=0;this.cssH=0;this.colors=[[.5,.5,.5],[.5,.5,.5],[.5,.5,.5]];this.swatchBuf=new Float32Array(18);this.swatchN=0;this.haloBuf=new Float32Array(24);this.halo=Array.from({length:6},()=>({x:NaN,y:NaN}));this.swing={vx:0,vy:0};this.nextPulse=0;this.pointer=null;this.tapBuf=new Float32Array(R*4);this.wakeA=new Float32Array(192);this.wakeB=new Float32Array(144);this.timer=0;this.lastNow=-1;this.lastFrameAt=-1/0;this.cadenceMs=40;this.userTapUntil=-1;this.destroyed=!1;this.paused=!1;this.manual=!1;this.faded=!1;this.ready=!1;this.frames=0;this.drawMs=[];this.resizeTimer=0;this.cleanups=[];this.still=J(),this.seed=(e.seed??crypto.getRandomValues(new Uint32Array(1))[0])>>>0,this.rnd=he(this.seed^1751215215),this.lattice=Float32Array.from({length:256},()=>this.rnd()*2-1);let o=e.host;getComputedStyle(o).position==="static"&&(o.style.position="relative"),this.wrap=document.createElement("div"),this.wrap.className="ambient-layer",this.wrap.setAttribute("aria-hidden","true"),Object.assign(this.wrap.style,{position:"absolute",inset:"0",pointerEvents:"none",overflow:"hidden",contain:"strict",zIndex:String(e.zIndex??0),opacity:"0",transition:"opacity 500ms ease"}),this.canvas=document.createElement("canvas"),Object.assign(this.canvas.style,{position:"absolute",inset:"0",width:"100%",height:"100%",display:"block"}),this.wrap.appendChild(this.canvas),o.insertBefore(this.wrap,o.firstChild),this.power=new P({idleSleepS:e.idleSleepS??180,calmEaseS:8,resumeEaseS:3,revealS:2.5,pauseOnBlur:e.pauseOnBlur??!1,onFade:l=>this.fadeFor(l)},performance.now()/1e3);let s=Q(this.canvas);if(typeof s=="string"){this.refuse(s);return}this.gl=s.gl;let a=this.gl,i=ee(a,re,ne);if(!i){this.refuse("shader-link-failed");return}let h=l=>{l.preventDefault(),this.wrap.style.opacity="0",this.destroy()};this.canvas.addEventListener("webglcontextlost",h),this.cleanups.push(()=>this.canvas.removeEventListener("webglcontextlost",h)),te(a,[i],s.parallel,2e4,l=>console.warn("[ambient] halo shader",l)).then(l=>{if(!this.destroyed){if(l!==!0){this.refuse(l);return}this.prog=i.program;for(let p of["uCanvas","uT","uHalo","uHaloCount","uHaloShape","uBand","uEdge","uPush","uPull","uSwirl","uInner","uPatch","uRest","uDrift","uTwinkle","uSize","uAspect","uTurn","uHeading","uWobble","uSpin","uGlow","uShape","uFall","uCalm","uReveal","uTapCount","uTap","uTapSpeed","uTapPush","uColorMode","uColorScale","uHueSpeed","uC0","uC1","uC2","uMid","uAlpha","uRainbow","uSw","uSwN","uSwWheel","uWave","uWaveB","uWaveC"])this.u[p]=a.getUniformLocation(this.prog,p);this.vao=a.createVertexArray(),this.buf=a.createBuffer(),a.bindVertexArray(this.vao),a.bindBuffer(a.ARRAY_BUFFER,this.buf),a.enableVertexAttribArray(0),a.vertexAttribPointer(0,4,a.FLOAT,!1,16,0),a.vertexAttribDivisor(0,1),a.bindVertexArray(null),this.ready=!0,this.readTheme(),this.rebuild(),this.wire(),this.still?(this.status="still",this.power.reveal=1,this.drawFrame(performance.now()/1e3,0,!0)):(this.status="running",this.schedule()),this.wrap.style.opacity=this.opacityCss(),this.o.onStatus?.(this.status)}})}destroy(){if(!this.destroyed){this.destroyed=!0,this.status="destroyed",clearTimeout(this.timer),clearTimeout(this.resizeTimer),this.hand?.destroy();for(let e of this.cleanups)e();this.cleanups=[];try{let e=this.gl;e&&(e.deleteBuffer(this.buf),e.deleteVertexArray(this.vao),e.deleteProgram(this.prog),e.getExtension("WEBGL_lose_context")?.loseContext())}catch{}this.wrap.remove(),this.o.onStatus?.(this.status)}}wake(){this.onWake()}redraw(){this.ready&&this.drawFrame(performance.now()/1e3,0,!0)}advance(e){this.ready&&(this.power.reveal=1,this.power.wind+=Math.max(0,e),this.drawFrame(performance.now()/1e3,0,!0))}seek(e){this.ready&&(this.manual=!0,clearTimeout(this.timer),this.power.reveal=1,this.power.wind=Math.max(0,Number.isFinite(e)?e:0),this.drawFrame(performance.now()/1e3,0,!0))}tap(e,o,s=1){this.hand&&(this.hand.tap(e,o,s,performance.now()/1e3),this.onWake())}setCalm(e){this.o.calm=e,(this.still||this.power.asleep)&&this.redraw()}stats(){let e=this.drawMs.length;return{status:this.status,cols:this.count,rows:1,frames:this.frames,avgDrawMs:e?this.drawMs.reduce((o,s)=>o+s,0)/e:0,avgGpuMs:-1,cadenceMs:this.cadenceMs,windTime:this.power.wind,taps:this.hand?.taps.length??0,wakes:0}}refuse(e){this.status=e,this.o.onStatus?.(e),this.destroyed=!0,this.wrap.remove()}opacityCss(){return String(Math.min(.9,(this.o.strength??.3)*3))}readTheme(){let e=ae(this.o.theme??"auto"),o=this.o.palette??le,s=e?o.dark:o.light,a=se(this.o.host);this.colors=s.map(h=>h==="ink"?a:L(h));let i=this.o.swatches?(e?this.o.swatches.dark:this.o.swatches.light).slice(0,6):[];this.swatchN=i.length,i.forEach((h,l)=>this.swatchBuf.set(h==="ink"?a:L(h),l*3))}wire(){let e=this.o.host;if(!this.still){this.hand=new W({clickTarget:e,rect:()=>this.canvas.getBoundingClientRect(),onWake:()=>this.onWake(),heartEvery:this.o.heartEvery??3});let a=()=>{this.userTapUntil=performance.now()/1e3+I};e.addEventListener("pointerdown",a,{passive:!0}),this.cleanups.push(()=>e.removeEventListener("pointerdown",a));let i=l=>{if(l.pointerType!=="mouse")return;let p=this.canvas.getBoundingClientRect(),u=l.clientX-p.left,n=l.clientY-p.top;if(u<0||n<0||u>p.width||n>p.height){this.pointer=null;return}this.pointer={x:u,y:n,at:performance.now()/1e3}},h=()=>{this.pointer=null};window.addEventListener("pointermove",i,{passive:!0}),document.addEventListener("pointerleave",h),this.cleanups.push(()=>window.removeEventListener("pointermove",i),()=>document.removeEventListener("pointerleave",h))}let o=new ResizeObserver(()=>{clearTimeout(this.resizeTimer),this.resizeTimer=window.setTimeout(()=>this.rebuild(),150)});o.observe(e),this.cleanups.push(()=>o.disconnect()),this.cleanups.push(oe(()=>{this.readTheme(),this.redraw()}));let s=()=>{let a=document.visibilityState!=="visible"||(this.o.pauseOnBlur??!1)&&!document.hasFocus();a&&!this.paused?(this.paused=!0,clearTimeout(this.timer),this.status==="running"&&(this.status="hidden",this.o.onStatus?.(this.status))):!a&&this.paused&&(this.paused=!1,this.lastNow=-1,this.status==="hidden"&&(this.status="running",this.o.onStatus?.(this.status)),this.schedule())};document.addEventListener("visibilitychange",s),window.addEventListener("focus",s),window.addEventListener("blur",s),this.cleanups.push(()=>{document.removeEventListener("visibilitychange",s),window.removeEventListener("focus",s),window.removeEventListener("blur",s)})}rebuild(){if(!this.ready||this.destroyed)return;let e=this.gl,o=this.o.host.clientWidth,s=this.o.host.clientHeight;if(o<40||s<40){this.count=0;return}let a=Math.min(2,Math.max(1,window.devicePixelRatio||1));this.cssW=o,this.cssH=s,this.canvas.width=Math.round(o*a),this.canvas.height=Math.round(s*a);let i=ue(o,s,Math.max(8,this.o.spacing??20),this.o.layout??"scatter",he(this.seed^29539),12e3);this.count=i.length/4,e.bindBuffer(e.ARRAY_BUFFER,this.buf),e.bufferData(e.ARRAY_BUFFER,i,e.STATIC_DRAW),(this.still||this.power.asleep||this.manual)&&this.redraw()}noise1(e,o){let s=Math.floor(e),a=e-s,i=this.lattice[((s+o)%256+256)%256],h=this.lattice[((s+1+o)%256+256)%256],l=a*a*(3-2*a);return i+(h-i)*l}wanderAt(e,o){let s=Math.min(this.cssW,this.cssH),a=this.o.home??[.5,.45],i=(this.o.halos??1)===2,h=i?e===0?a[0]-.2:a[0]+.2:a[0],l=i?e===0?a[1]-.05:a[1]+.08:a[1],p=(this.o.wander??.18)*s;return[h*this.cssW+(this.noise1(o*.33,17+e*71)+.5*this.noise1(o*.71,5+e*43))*p,l*this.cssH+(this.noise1(o*.37,113+e*29)+.5*this.noise1(o*.83,59+e*11))*p*.7]}placeHalos(e,o,s){let a=this.o,i=a.mode??"follow",h=Math.min(this.cssW,this.cssH),l=a.home??[.5,.45],p=1-Math.exp(-(a.follow??1.6)*Math.min(o,.25)*(1-this.power.calm)),u=s||this.manual,n=a.breathe??.12,c=f=>(a.radius??.28)*h*(1+n*(.65*Math.sin(e*1.05+f*2.1)+.35*Math.cos(e*2.7+f))),k=(f,g,w,y=p)=>{Number.isNaN(f.x)||u?(f.x=g,f.y=w):(f.x+=(g-f.x)*y,f.y+=(w-f.y)*y)},[b,S]=this.wanderAt(0,e);if(this.pointer&&!this.manual&&(b=this.pointer.x+(b-this.cssW*l[0])*.25,S=this.pointer.y+(S-this.cssH*l[1])*.25),i==="scroll"){let f=this.o.host.getBoundingClientRect(),g=window.innerHeight||this.cssH;S=Math.min(this.cssH,Math.max(0,g*.5-f.top)),b=this.pointer&&!this.manual?this.pointer.x:this.cssW*l[0]+Math.sin(e*.4)*h*.08}let m=this.halo[0],T=Math.min(.8,Math.max(0,a.spring??0));if(T>0&&!u&&!Number.isNaN(m.x)&&i!=="trail"){let f=(a.follow??1.6)*2.2*(1-this.power.calm*.9),g=1-T,w=Math.min(o,.25);for(;w>1e-4;){let y=Math.min(w,.016666666666666666);this.swing.vx+=(f*f*(b-m.x)-2*g*f*this.swing.vx)*y,this.swing.vy+=(f*f*(S-m.y)-2*g*f*this.swing.vy)*y,m.x+=this.swing.vx*y,m.y+=this.swing.vy*y,w-=y}}else k(m,b,S,i==="trail"?1-Math.exp(-4*Math.min(o,.25)):p),this.swing.vx=0,this.swing.vy=0;let M=c(0);if(this.haloBuf.set([m.x,m.y,M,1],0),i==="follow"){if((a.halos??1)===2){let f=this.halo[1],[g,w]=this.wanderAt(1,e);return k(f,g,w),this.haloBuf.set([f.x,f.y,c(1),.85],4),2}return 1}let A=Math.max(2,Math.min(6,a.count??(i==="mirror"?4:i==="orbit"?3:5)));if(i==="trail"){for(let f=1;f<A;f++){let g=this.halo[f],w=this.halo[f-1];k(g,w.x,w.y,1-Math.exp(-5*Math.min(o,.25))),this.haloBuf.set([g.x,g.y,M*(1-f*.14),1-f*.15],f*4)}return A}if(i==="orbit"){let f=M*(a.orbitSize??1.6),g=(a.orbitSpeed??.12)*Math.PI*2;for(let w=0;w<A;w++){let y=e*g+w/A*Math.PI*2;this.haloBuf.set([m.x+Math.cos(y)*f,m.y+Math.sin(y)*f,M*.55,1],w*4)}return A}if(i==="mirror"){let f=this.cssW,g=this.cssH,w=[[m.x,m.y],[f-m.x,m.y],[m.x,g-m.y],[f-m.x,g-m.y]];for(let y=0;y<4;y++)this.haloBuf.set([w[y][0],w[y][1],M*.7,1],y*4);return 4}if(i==="anchor"){let f=this.halo[1],[g,w]=this.wanderAt(1,e*.3);return k(f,g,w),this.haloBuf.set([f.x,f.y,M,-1],4),2}return 1}onWake(){if(this.destroyed||this.still)return;let e=this.power.asleep;this.power.wake(performance.now()/1e3),e&&!this.paused&&!this.faded&&(this.status="running",this.o.onStatus?.(this.status),this.schedule())}schedule(){if(this.destroyed||this.paused||this.faded||this.still||this.manual||!this.ready)return;clearTimeout(this.timer);let e=Math.max(0,this.lastFrameAt+this.cadenceMs-performance.now());this.timer=window.setTimeout(()=>this.tick(performance.now()/1e3),e)}tick(e){if(this.destroyed||this.paused||this.faded||this.manual)return;let o=this.lastNow<0?0:e-this.lastNow;this.lastNow=e,this.lastFrameAt=performance.now();let s=this.o.pulse;if(s&&this.hand&&this.power.calm<1&&e>=this.nextPulse){let p=this.halo[0],u=(s.at??"halo")==="halo"&&!Number.isNaN(p.x);this.hand.tap(u?p.x:this.rnd()*this.cssW,u?p.y:this.rnd()*this.cssH,s.force??.8,e),this.nextPulse=e+s.everyS*(u?1:.6+.8*this.rnd())}let a=performance.now(),i=this.drawFrame(e,o,!1),h=performance.now()-a;this.drawMs.push(h),this.drawMs.length>50&&this.drawMs.shift(),this.power.observe(this.gl,h);let l=!!this.pointer&&e-this.pointer.at<1.5;if(this.cadenceMs=this.power.slowed?83:e<this.userTapUntil?10:l?16:40,this.power.asleep&&!i){this.status="asleep",this.o.onStatus?.(this.status);return}this.schedule()}drawFrame(e,o,s){let a=this.gl;if(!this.ready||this.count===0||a.isContextLost())return!1;let i=!1,h=0;this.hand&&(i=this.hand.prune(e).taps,{taps:h}=this.hand.pack(e,this.tapBuf,this.wakeA,this.wakeB)),s||this.power.step(e,o,i);let l=this.power.wind,p=this.placeHalos(l,o,s),u=Math.min(this.cssW,this.cssH);a.viewport(0,0,this.canvas.width,this.canvas.height),a.clearColor(0,0,0,0),a.clear(a.COLOR_BUFFER_BIT),a.enable(a.BLEND),a.blendFunc(a.ONE,a.ONE_MINUS_SRC_ALPHA),a.useProgram(this.prog);let n=this.u,c=this.o,k=c.size??14;a.uniform2f(n.uCanvas,this.cssW,this.cssH),a.uniform1f(n.uT,l),a.uniform4fv(n.uHalo,this.haloBuf),a.uniform1i(n.uHaloCount,p),a.uniform1i(n.uHaloShape,Me[c.outline??"ring"]);let b=c.wave??{};a.uniform4f(n.uWave,(b.amp??.1)*this.cssH,b.cycles??1.2,b.speed??.35,b.strands??1),a.uniform4f(n.uWaveB,(b.base??.5)*this.cssH,b.bend??.6,Math.max(20,(b.spread??.22)*this.cssW),b.floor??.3),a.uniform4f(n.uWaveC,(b.gap??.06)*this.cssH,(b.tilt??0)*this.cssH,b.harmonic??.35,b.breathe??.25),a.uniform1f(n.uPull,c.pull??0),a.uniform1f(n.uSwirl,c.swirl??0),a.uniform1f(n.uRest,c.rest??0),a.uniform1f(n.uTwinkle,c.twinkle??0),a.uniform1f(n.uGlow,c.glow??0),a.uniform2f(n.uFall,(c.fall??[0,0])[0],(c.fall??[0,0])[1]),a.uniform1f(n.uTapSpeed,c.tapSpeed??380),a.uniform1f(n.uTapPush,c.tapPush??1),a.uniform1i(n.uColorMode,Te[c.colorMode??"noise"]),a.uniform1f(n.uHueSpeed,c.hueSpeed??.05),a.uniform1i(n.uRainbow,c.rainbow?1:0),a.uniform1f(n.uBand,c.band??u*.16),a.uniform1f(n.uEdge,c.edge??u*.06),a.uniform1f(n.uPush,c.push??18),a.uniform1f(n.uInner,c.inner??.3),a.uniform1f(n.uPatch,c.patch??.55),a.uniform1f(n.uDrift,c.drift??5),a.uniform1f(n.uSize,k),a.uniform1f(n.uAspect,c.aspect??.27),a.uniform1i(n.uTurn,ke[c.turn??"radial"]),a.uniform1f(n.uHeading,(c.heading??0)*Math.PI/180),a.uniform1f(n.uWobble,c.wobble??.5),a.uniform1f(n.uSpin,c.spin??0);let S=c.calm===void 0?null:c.calm;if(S?a.uniform4f(n.uCalm,S.x*this.cssW,S.y*this.cssH,S.rx,S.ry):a.uniform4f(n.uCalm,0,0,0,0),a.uniform1f(n.uReveal,this.power.reveal),a.uniform1i(n.uTapCount,h),h&&a.uniform4fv(n.uTap,this.tapBuf,0,h*4),a.uniform1f(n.uColorScale,c.colorScale??1),a.uniform1i(n.uShape,Se[c.shape??"dash"]),a.uniform3fv(n.uC0,this.colors[0]),a.uniform3fv(n.uC1,this.colors[1]),a.uniform3fv(n.uC2,this.colors[2]),a.uniform1f(n.uMid,(c.palette??le).mid??.55),a.uniform1i(n.uSwN,this.swatchN),this.swatchN&&(a.uniform3fv(n.uSw,this.swatchBuf),a.uniform1i(n.uSwWheel,c.colorMode==="angle"||c.colorMode==="cycle"?1:0)),a.uniform1f(n.uAlpha,1),a.bindVertexArray(this.vao),a.drawArraysInstanced(a.TRIANGLES,0,6,this.count),a.bindVertexArray(null),this.frames++,this.pointer){let m=this.halo[0];(Math.hypot(m.x-this.pointer.x,m.y-this.pointer.y)>3||Math.hypot(this.swing.vx,this.swing.vy)>2)&&(i=!0)}return i}fadeFor(e){this.destroyed||(this.faded=!0,this.status="faded",this.o.onStatus?.(this.status),this.wrap.style.opacity="0",clearTimeout(this.timer),window.setTimeout(()=>{this.destroyed||(this.faded=!1,this.lastNow=-1,this.wrap.style.opacity=this.opacityCss(),this.status="running",this.o.onStatus?.(this.status),this.schedule())},e))}};function r(t,e={}){return ce({host:t,...e})}var d={confetti:{dark:["#8ea6ff","#4f7dff","#b38cff"],light:["#2f5bea","#f04e64","#f5b301"],mid:.55},brand:{dark:["#9db4ff","#5b82fa","#2f5bea"],light:["#5b82fa","#315dd5","#1d3b9a"],mid:.5},ember:{dark:["#ffd27a","#ff7a45","#ff3d6e"],light:["#f59e0b","#ea580c","#e11d48"],mid:.5},aurora:{dark:["#5eead4","#60a5fa","#c084fc"],light:["#0d9488","#2563eb","#9333ea"],mid:.5},frost:{dark:["#ffffff","#cfe0ff","#8fb2ff"],light:["#64748b","#334155","#0f172a"],mid:.5},mono:{dark:["ink","ink","ink"],light:["ink","ink","ink"],mid:.5},love:{dark:["#ff8fb1","#ff4d7d","#c2185b"],light:["#f472b6","#e11d48","#9f1239"],mid:.5},neon:{dark:["#22d3ee","#a855f7","#f43f5e"],light:["#0891b2","#7c3aed","#db2777"],mid:.5},honey:{dark:["#fde68a","#f59e0b","#b45309"],light:["#f59e0b","#d97706","#92400e"],mid:.5},ocean:{dark:["#a5f3fc","#38bdf8","#2563eb"],light:["#06b6d4","#0284c7","#1e40af"],mid:.5},garden:{dark:["#fde047","#a3e635","#22c55e"],light:["#eab308","#65a30d","#15803d"],mid:.5},radar:{dark:["#bbf7d0","#4ade80","#15803d"],light:["#16a34a","#15803d","#14532d"],mid:.5},heat:{dark:["#fef08a","#fb923c","#7c3aed"],light:["#ef4444","#f59e0b","#3b82f6"],mid:.45},candy:{dark:["#f9a8d4","#c4b5fd","#93c5fd"],light:["#ec4899","#8b5cf6","#3b82f6"],mid:.5},ice:{dark:["#ffffff","#e0f2fe","#bae6fd"],light:["#94a3b8","#64748b","#475569"],mid:.5},fire:{dark:["#fef3c7","#fb923c","#dc2626"],light:["#f59e0b","#ea580c","#b91c1c"],mid:.45},frostBlue:{dark:["#ffffff","#bcd4ff","#3b82f6"],light:["#0a0a0c","#1e3a8a","#3b82f6"],mid:.5},silver:{dark:["#ffffff","#a1a1aa","#3f3f46"],light:["#0a0a0a","#52525b","#a1a1aa"],mid:.5},chrome:{dark:["#ffffff","#d4d8de","#7b8494"],light:["#0b0c0e","#5b6270","#b6bcc6"],mid:.45},steel:{dark:["#f8fafc","#94a3b8","#1e40af"],light:["#0b0f17","#334155","#7f93ad"],mid:.5},champagne:{dark:["#ffffff","#e8d9b5","#a8874e"],light:["#0c0a07","#6b5634","#b8975a"],mid:.5}},v={prism:{dark:["#5b9bff","#ff6257","#ffc53d","#3ddc84"],light:["#1a73e8","#d93025","#e8a200","#188038"]},prism5:{dark:["#5b9bff","#ff6257","#ffc53d","#3ddc84","#b388ff"],light:["#1a73e8","#d93025","#e8a200","#188038","#7c3aed"]},sunset:{dark:["#ff7a59","#ffb347","#ff5fa2","#a78bfa"],light:["#e8552f","#d98200","#db2777","#7c3aed"]},tropic:{dark:["#2dd4bf","#a3e635","#38bdf8","#f472b6"],light:["#0d9488","#4d7c0f","#0284c7","#db2777"]},devtribe:{dark:["#22d3ee","#8b5cf6","#f472b6","#e0e7ff"],light:["#0891b2","#7c3aed","#db2777","#334155"]},pastel:{dark:["#f9a8d4","#a5b4fc","#86efac","#fde68a"],light:["#ec4899","#6366f1","#16a34a","#d97706"]},neon:{dark:["#00f5d4","#f15bb5","#fee440","#9b5de5","#00bbf9"],light:["#0f9d8a","#d6338f","#c9a800","#7c3aed","#0284c7"]},jewel:{dark:["#34d399","#60a5fa","#a78bfa","#f472b6","#fbbf24"],light:["#059669","#2563eb","#7c3aed","#db2777","#d97706"]},spectrum:{dark:["#f87171","#fb923c","#facc15","#4ade80","#60a5fa","#c084fc"],light:["#dc2626","#ea580c","#ca8a04","#16a34a","#2563eb","#9333ea"]},ocean:{dark:["#22d3ee","#38bdf8","#818cf8","#5eead4"],light:["#0891b2","#0284c7","#4f46e5","#0d9488"]}},x={outline:"wave",wave:{amp:.1,cycles:1.2,bend:.6,spread:.24,floor:.3},spring:.3,follow:1.4,wander:.45,home:[.5,.5],band:115,edge:30,inner:0,patch:.12,rest:.025,size:13,spacing:17,push:16,drift:4,strength:.24},q=[{name:"halo-confetti",effect:"halo-field",title:"Halo field, confetti",blurb:"The reference look: a scatter of tiny dashes that grow and turn outward where a soft halo passes. The halo follows the mouse and breathes; blue to coral to gold.",mount:(t,e)=>r(t,{palette:d.confetti,...e})},{name:"halo-azure",effect:"halo-field",title:"Halo field, azure",blurb:"The confetti halo in our blues only. For a blue hero or sign-in screen.",mount:(t,e)=>r(t,{palette:d.brand,...e})},{name:"halo-orbit",effect:"halo-field",title:"Halo orbit",blurb:"The dashes turn to run around the halo instead of away from it, with a slow spin: a vortex that follows the mouse.",mount:(t,e)=>r(t,{palette:d.aurora,turn:"orbit",spin:.15,push:10,wobble:.3,...e})},{name:"halo-dots",effect:"halo-field",title:"Halo dots",blurb:"Round dots instead of dashes, a little denser. The quietest halo: a lens of colour moving over a dot field.",mount:(t,e)=>r(t,{palette:d.confetti,shape:"dot",size:6,aspect:1,spacing:16,push:12,...e})},{name:"halo-sparks",effect:"halo-field",title:"Halo sparks",blurb:"Long thin needles pointed by a slow flow field, warm ember colours. Reads as heat or energy.",mount:(t,e)=>r(t,{palette:d.ember,shape:"needle",turn:"flow",size:20,aspect:.16,spacing:22,wobble:.9,...e})},{name:"halo-shards",effect:"halo-field",title:"Halo shards",blurb:"Small triangles that point away from the halo like a burst; aurora colours. For launch and announcement pages.",mount:(t,e)=>r(t,{palette:d.aurora,shape:"shard",size:11,aspect:.7,spacing:22,push:26,...e})},{name:"halo-twin",effect:"halo-field",title:"Halo twins",blurb:"Two halos wander apart; the mouse leads the first. Where they cross, both light. For wide heroes and big screens.",mount:(t,e)=>r(t,{palette:d.confetti,halos:2,radius:.2,wander:.22,...e})},{name:"halo-starfield",effect:"halo-field",title:"Halo starfield",blurb:"White and ice-blue dots, a wide slow halo and soft patches everywhere. A night sky that brightens where you look.",mount:(t,e)=>r(t,{palette:d.frost,shape:"dot",size:4.5,aspect:1,spacing:13,radius:.36,patch:.6,inner:.45,follow:.9,push:8,...e})},{name:"halo-mono",effect:"halo-field",title:"Halo field, ink",blurb:"The confetti halo drawn in the host text colour only. For quiet pages where colour would compete.",mount:(t,e)=>r(t,{palette:d.mono,strength:.22,...e})},{name:"halo-heart",effect:"halo-field",title:"Heart halo",blurb:"The light follows a heart-shaped outline instead of a ring, and the marks are little hearts. Love pages, thank-you screens, Valentine offers.",mount:(t,e)=>r(t,{palette:d.love,outline:"heart",shape:"heart",size:14,spacing:20,radius:.44,band:110,push:14,rest:.06,...e})},{name:"halo-comet",effect:"halo-field",title:"Comet trail",blurb:"Five halos chase the mouse in a line, each smaller and fainter, so a fast move leaves a comet tail of dashes.",mount:(t,e)=>r(t,{palette:d.fire,mode:"trail",count:6,radius:.16,band:60,edge:26,...e})},{name:"halo-black-hole",effect:"halo-field",title:"Black hole",blurb:'The halo pulls the marks in and spins them round it. Dark, violet, a little ominous. Good for "everything in one place" messages.',mount:(t,e)=>r(t,{palette:d.neon,turn:"orbit",pull:40,swirl:46,push:0,inner:.7,radius:.18,glow:.4,...e})},{name:"halo-supernova",effect:"halo-field",title:"Supernova",blurb:"Shards blow outward hard from the halo; every click is a big shockwave. Launch day, big announcements.",mount:(t,e)=>r(t,{palette:d.fire,shape:"shard",size:12,aspect:.7,push:42,tapPush:2.6,tapSpeed:520,breathe:.25,...e})},{name:"halo-rainbow",effect:"halo-field",title:"Rainbow wheel",blurb:"Colour follows the angle round the halo, a full slowly turning colour wheel. Playful, creative-tool pages.",mount:(t,e)=>r(t,{rainbow:!0,colorMode:"angle",hueSpeed:.04,...e})},{name:"halo-sonar",effect:"halo-field",title:"Sonar",blurb:'A green grid of dots; the halo sends a ring out on its own every two seconds, like a radar sweep. Monitoring, uptime, "always watching".',mount:(t,e)=>r(t,{palette:d.radar,layout:"grid",shape:"dot",size:5,spacing:18,rest:.12,pulse:{everyS:2.2,at:"halo",force:.9},tapSpeed:300,push:6,...e})},{name:"halo-sunflower",effect:"halo-field",title:"Sunflower",blurb:"Dots laid out in a sunflower spiral from the centre, coloured by distance from the halo. Organic, calm, growth stories.",mount:(t,e)=>r(t,{palette:d.garden,layout:"spiral",shape:"dot",size:6,spacing:17,colorMode:"distance",rest:.1,push:10,...e})},{name:"halo-lens",effect:"halo-field",title:"Magnifier",blurb:'A plain dot grid that bulges outward under the halo like a lens, with every dot inside lit. Zoom, detail, "look closer".',mount:(t,e)=>r(t,{palette:d.brand,layout:"grid",shape:"dot",size:6,spacing:20,rest:.22,inner:.95,push:34,band:60,edge:30,...e})},{name:"halo-hive",effect:"halo-field",title:"Hive",blurb:'Hexagon marks on a honeycomb layout in honey colours. Teams, communities, "your hive".',mount:(t,e)=>r(t,{palette:d.honey,layout:"hex",shape:"hex",size:10,spacing:22,rest:.1,push:12,wobble:0,turn:"heading",heading:30,...e})},{name:"halo-plus-grid",effect:"halo-field",title:"Plus grid",blurb:"A Swiss grid of plus signs that light where the halo passes. Clean, technical, product and pricing pages.",mount:(t,e)=>r(t,{palette:d.mono,layout:"grid",shape:"plus",size:11,spacing:26,rest:.3,push:8,wobble:0,turn:"heading",heading:0,...e})},{name:"halo-snow",effect:"halo-field",title:"Snowfall",blurb:"White dots drift down and wrap round; under the halo they brighten and get pushed aside. Winter and holiday pages.",mount:(t,e)=>r(t,{palette:d.ice,shape:"dot",size:6.5,spacing:16,fall:[6,34],rest:.34,push:26,twinkle:.3,...e})},{name:"halo-bubbles",effect:"halo-field",title:"Bubbles",blurb:'Hollow rings rise and wrap; the halo inflates the ones it passes. Water, freshness, "fizz".',mount:(t,e)=>r(t,{palette:d.ocean,shape:"ring",size:11,spacing:24,fall:[0,-26],rest:.14,push:18,...e})},{name:"halo-fireflies",effect:"halo-field",title:"Fireflies",blurb:"Warm glowing dots blink on and off at their own pace; the halo gathers a cloud of them. Evening, cosy, warm brands.",mount:(t,e)=>r(t,{palette:d.honey,shape:"dot",size:5,spacing:30,twinkle:1,glow:.8,rest:.08,patch:.7,inner:.5,follow:.8,...e})},{name:"halo-twinkle",effect:"halo-field",title:"Twinkle stars",blurb:'Small five-point stars that twinkle; the halo makes them bloom. Night sections, rewards, "you are a star".',mount:(t,e)=>r(t,{palette:d.candy,shape:"star",size:13,spacing:22,twinkle:.8,rest:.22,push:12,...e})},{name:"halo-vortex",effect:"halo-field",title:"Vortex",blurb:'Dashes swirl hard round the halo like water down a drain, tails pointing along the spin. Automation, "it all flows".',mount:(t,e)=>r(t,{palette:d.ocean,turn:"orbit",swirl:60,pull:12,push:4,spin:.25,radius:.22,...e})},{name:"halo-magnet",effect:"halo-field",title:"Magnet field",blurb:'The mouse is one pole and a slow drifting point is the other; every dash lines up along the field lines between them. Science, "connecting two sides".',mount:(t,e)=>r(t,{palette:d.neon,mode:"anchor",turn:"dipole",rest:.3,wobble:.05,push:6,...e})},{name:"halo-iron-filings",effect:"halo-field",title:"Iron filings",blurb:"The magnet field drawn in thin grey needles, dense, like filings on paper. Serious, engineering, B2B.",mount:(t,e)=>r(t,{palette:d.mono,mode:"anchor",turn:"dipole",shape:"needle",size:15,aspect:.16,spacing:13,rest:.7,wobble:.03,push:4,...e})},{name:"halo-party",effect:"halo-field",title:"Party confetti",blurb:"Mixed shapes (dashes, dots, rings, plus signs, stars, arrows) spinning in shifting rainbow colours; clicks throw them. Celebrations, sign-up success.",mount:(t,e)=>r(t,{shape:"mixed",rainbow:!0,colorMode:"cycle",hueSpeed:.08,turn:"spin",spin:1.2,size:11,tapPush:2.2,...e})},{name:"halo-scanner",effect:"halo-field",title:"Scanner",blurb:"The light is a horizontal line that follows the mouse up and down, like a document scanner. Reading, checking, AI review.",mount:(t,e)=>r(t,{palette:d.brand,outline:"line",layout:"grid",shape:"dash",spacing:16,size:10,band:90,edge:20,turn:"heading",heading:90,wobble:.1,push:10,...e})},{name:"halo-crosshair",effect:"halo-field",title:"Crosshair",blurb:"Two lines of light cross at the mouse over a grid of plus signs. Targeting, precision, analytics.",mount:(t,e)=>r(t,{palette:d.radar,outline:"cross",layout:"grid",shape:"plus",size:7,spacing:22,band:50,edge:14,rest:.08,follow:4,push:6,wobble:0,turn:"heading",heading:0,...e})},{name:"halo-square",effect:"halo-field",title:"Square halo",blurb:"A rounded-square outline of light, like an app icon frame, with dashes pointing out. Apps, product tiles, tech.",mount:(t,e)=>r(t,{palette:d.aurora,outline:"square",radius:.24,...e})},{name:"halo-starburst",effect:"halo-field",title:"Starburst",blurb:"A five-point star outline that breathes, with shards pushed outward from it. Rewards, five-star reviews.",mount:(t,e)=>r(t,{palette:d.honey,outline:"star",shape:"shard",size:11,aspect:.7,radius:.32,push:22,...e})},{name:"halo-rain",effect:"halo-field",title:"Rain on a pond",blurb:'Raindrops land at random and send small rings across a calm dot field; the halo is a soft lit patch. Calm, wellness, "a fresh start".',mount:(t,e)=>r(t,{palette:d.ocean,shape:"dot",size:5,spacing:15,rest:.08,inner:.25,pulse:{everyS:.9,at:"random",force:.6},tapSpeed:160,push:8,...e})},{name:"halo-scroll",effect:"halo-field",title:"Scroll light",blurb:"The halo sits at the middle of the screen and travels down the section as you scroll; the mouse moves it sideways. Long landing pages, story pages.",mount:(t,e)=>r(t,{palette:d.confetti,mode:"scroll",radius:.24,...e})},{name:"halo-kaleido",effect:"halo-field",title:"Kaleidoscope",blurb:'Your halo is copied into all four corners, mirrored, so one mouse draws a symmetric pattern. Creative, playful, "see it from every side".',mount:(t,e)=>r(t,{palette:d.candy,mode:"mirror",rainbow:!0,colorMode:"angle",hueSpeed:.03,radius:.18,...e})},{name:"halo-orbiters",effect:"halo-field",title:"Orbiters",blurb:'Three small halos circle the mouse like moons. Integrations, "everything around you", ecosystems.',mount:(t,e)=>r(t,{palette:d.aurora,mode:"orbit",count:3,radius:.2,orbitSize:1.3,orbitSpeed:.1,...e})},{name:"halo-arrows",effect:"halo-field",title:"Point to it",blurb:"Chevrons all point toward the halo, so the page points at whatever the mouse is on. Put it behind a call-to-action.",mount:(t,e)=>r(t,{palette:d.brand,shape:"chevron",turn:"inward",size:13,spacing:24,rest:.38,push:-10,wobble:.1,...e})},{name:"halo-heatmap",effect:"halo-field",title:"Heat map",blurb:'Dots coloured hot at the halo and cool far away, a live heat map following the mouse. Analytics, "see where attention goes".',mount:(t,e)=>r(t,{palette:d.heat,shape:"dot",layout:"grid",size:7,spacing:16,colorMode:"distance",rest:.35,inner:.8,push:6,radius:.26,...e})},{name:"halo-neon",effect:"halo-field",title:"Neon",blurb:"Glowing dashes whose colours slowly cycle cyan, violet and pink. Best on dark. Nightlife, gaming, creators.",mount:(t,e)=>r(t,{palette:d.neon,glow:.9,colorMode:"cycle",hueSpeed:.06,aspect:.22,...e})},{name:"halo-azure-pulse",effect:"halo-field",title:"Azure pulse",blurb:'The azure halo sends a soft ring out every three seconds, like a message going out. Sign-in, onboarding, "message sent".',mount:(t,e)=>r(t,{palette:d.brand,pulse:{everyS:3,at:"halo",force:.7},tapSpeed:260,...e})},{name:"halo-multi",effect:"halo-field",title:"Multicolor halo",blurb:"The halo in full colour: every dash is blue, red, yellow or green, and grows and turns outward where the halo passes.",mount:(t,e)=>r(t,{swatches:v.prism,colorMode:"seed",...e})},{name:"halo-multi-arc",effect:"halo-field",title:"Colour arc",blurb:"Four colours in slices round the halo, slowly turning, so the light reads like a spinning colour ring.",mount:(t,e)=>r(t,{swatches:v.prism,colorMode:"angle",hueSpeed:.05,...e})},{name:"halo-multi-patches",effect:"halo-field",title:"Colour patches",blurb:"Big soft areas of one colour drift across the field; the halo lights whichever patch it is over.",mount:(t,e)=>r(t,{swatches:v.prism5,colorMode:"noise",colorScale:1.6,...e})},{name:"halo-multi-dots",effect:"halo-field",title:"Multicolor dots",blurb:"Round dots in five colours, pushed out by the halo like beads on a table.",mount:(t,e)=>r(t,{swatches:v.prism5,colorMode:"seed",shape:"dot",size:6,aspect:1,spacing:16,push:14,...e})},{name:"halo-multi-sunset",effect:"halo-field",title:"Sunset confetti",blurb:"Coral, amber, pink and violet dashes. Warm and friendly for offers and events.",mount:(t,e)=>r(t,{swatches:v.sunset,colorMode:"seed",...e})},{name:"halo-multi-tropic",effect:"halo-field",title:"Tropic confetti",blurb:"Teal, lime, sky and pink shards. Fresh and summery.",mount:(t,e)=>r(t,{swatches:v.tropic,colorMode:"seed",shape:"shard",size:11,aspect:.7,spacing:22,push:24,...e})},{name:"halo-multi-devtribe",effect:"halo-field",title:"DevTribe multicolor",blurb:"Cyan, violet, pink and white dashes with a soft glow: the DevTribe Labs colours, one per mark.",mount:(t,e)=>r(t,{swatches:v.devtribe,colorMode:"seed",glow:.45,...e})},{name:"halo-multi-pastel",effect:"halo-field",title:"Pastel confetti",blurb:"Soft pink, lilac, mint and butter. Gentle on light pages.",mount:(t,e)=>r(t,{swatches:v.pastel,colorMode:"seed",rest:.08,...e})},{name:"halo-multi-comet",effect:"halo-field",title:"Multicolor comet",blurb:"A comet tail of six halos chases the mouse, each mark its own colour.",mount:(t,e)=>r(t,{swatches:v.neon,colorMode:"seed",mode:"trail",count:6,radius:.16,band:60,edge:26,...e})},{name:"halo-multi-orbit",effect:"halo-field",title:"Multicolor orbiters",blurb:"Three halos circle the mouse, lighting jewel-coloured dashes as they go.",mount:(t,e)=>r(t,{swatches:v.jewel,colorMode:"seed",mode:"orbit",count:3,radius:.2,orbitSize:1.3,orbitSpeed:.1,...e})},{name:"halo-multi-stars",effect:"halo-field",title:"Multicolor stars",blurb:"Twinkling stars in six colours. Celebrations, launches, sign-up success.",mount:(t,e)=>r(t,{swatches:v.spectrum,colorMode:"seed",shape:"star",size:13,spacing:22,twinkle:.8,rest:.18,push:12,...e})},{name:"halo-multi-grid",effect:"halo-field",title:"Multicolor grid",blurb:"A tidy grid of short dashes; the halo pushes them aside in four colours. Calm and techy.",mount:(t,e)=>r(t,{swatches:v.prism,colorMode:"seed",layout:"grid",spacing:18,size:10,push:16,wobble:.15,...e})},{name:"halo-multi-ocean",effect:"halo-field",title:"Ocean multicolor",blurb:"Cyan, sky, indigo and sea green, in slow drifting patches. Cool and calm.",mount:(t,e)=>r(t,{swatches:v.ocean,colorMode:"noise",colorScale:1.4,...e})},{name:"halo-multi-spectrum",effect:"halo-field",title:"Spectrum ring",blurb:"Six colours in slices round the halo that turn as you move. Bold and playful.",mount:(t,e)=>r(t,{swatches:v.spectrum,colorMode:"angle",hueSpeed:.03,radius:.3,...e})},{name:"halo-wave",effect:"halo-field",title:"Colour wave",blurb:"One soft wave of light runs across the whole screen. The mouse pulls it up or down, and it swings past and settles. Four flat colours, very quiet.",mount:(t,e)=>r(t,{...x,swatches:v.prism,colorMode:"seed",...e})},{name:"halo-wave-silk",effect:"halo-field",title:"Silk ribbons",blurb:"Three thin ribbons of needles flow side by side across the screen, each its own colour, all lying along the current.",mount:(t,e)=>r(t,{...x,wave:{amp:.09,cycles:1.1,strands:3,gap:.08,bend:.55,spread:.26,floor:.35},swatches:v.prism,colorMode:"strand",shape:"needle",aspect:.16,size:16,spacing:14,turn:"along",wobble:.12,band:30,edge:10,glow:.18,...e})},{name:"halo-wave-tide",effect:"halo-field",title:"Tide lines",blurb:"Five far-apart waves stacked down the page like contour lines on a chart. Barely there until the mouse comes near.",mount:(t,e)=>r(t,{...x,wave:{amp:.06,cycles:1.6,speed:.22,strands:5,gap:.17,bend:.4,spread:.3,floor:.22,harmonic:.45},swatches:v.ocean,colorMode:"across",colorScale:1.2,shape:"dot",size:4.5,aspect:1,spacing:15,band:22,edge:8,push:6,...e})},{name:"halo-wave-aurora",effect:"halo-field",title:"Aurora wave",blurb:"A wide, soft band of glowing dashes, cyan to violet left to right, that drifts like the northern lights.",mount:(t,e)=>r(t,{...x,wave:{amp:.13,cycles:.8,speed:.18,bend:.45,spread:.32,floor:.45,harmonic:.5,breathe:.4},swatches:v.devtribe,colorMode:"across",colorScale:.9,hueSpeed:.01,band:120,edge:30,glow:.4,size:11,...e})},{name:"halo-wave-swing",effect:"halo-field",title:"Pendulum wave",blurb:"Full width: a diagonal wave that swings hard past the mouse and rocks back. Four colours.",mount:(t,e)=>r(t,{...x,wave:{amp:.11,cycles:1,bend:.9,spread:.3,floor:.25,tilt:-.22},spring:.55,swatches:v.prism,colorMode:"seed",push:22,...e})},{name:"halo-wave-light",effect:"halo-field",title:"Paper wave",blurb:"Made for white pages: small deep-coloured dashes, lots of air, one gentle wave.",mount:(t,e)=>r(t,{...x,swatches:v.prism,colorMode:"seed",spacing:22,size:10,rest:.05,strength:.26,...e})},{name:"halo-wave-sweep",effect:"halo-field",title:"Spectrum sweep",blurb:"Six colours laid left to right across the wave, sliding slowly to the right as the crests travel.",mount:(t,e)=>r(t,{...x,wave:{amp:.1,cycles:1.4,speed:.4,bend:.6,floor:.32},swatches:v.spectrum,colorMode:"across",colorScale:1.5,hueSpeed:.02,...e})},{name:"halo-wave-braid",effect:"halo-field",title:"Braid",blurb:"Two waves on the same line, out of step, so they cross and part again across the screen. Cyan and violet.",mount:(t,e)=>r(t,{...x,wave:{amp:.09,cycles:1.3,strands:2,gap:0,bend:.6,harmonic:.55,floor:.32},swatches:{dark:["#22d3ee","#a78bfa"],light:["#0891b2","#7c3aed"]},colorMode:"strand",turn:"along",shape:"needle",aspect:.18,size:14,wobble:.1,band:40,edge:14,glow:.25,...e})},{name:"halo-wave-pulse",effect:"halo-field",title:"Wave and pulse",blurb:"A wave of five-colour dots, and every few seconds a ring of light rolls out from where it bends.",mount:(t,e)=>r(t,{...x,swatches:v.prism5,colorMode:"seed",shape:"dot",size:5.5,aspect:1,spacing:17,push:10,pulse:{everyS:5,at:"halo",force:.55},tapSpeed:240,...e})},{name:"halo-wave-ink",effect:"halo-field",title:"Ink wave",blurb:"The wave in the page text colour only. For editorial pages where colour would shout.",mount:(t,e)=>r(t,{...x,palette:d.mono,rest:.04,strength:.22,...e})},{name:"halo-wave-ember",effect:"halo-field",title:"Ember current",blurb:"Two warm currents of coral, amber, pink and violet, the marks lying along the flow like sparks on a river.",mount:(t,e)=>r(t,{...x,wave:{amp:.1,cycles:1.2,strands:2,gap:.08,bend:.6,floor:.3},swatches:v.sunset,colorMode:"seed",turn:"along",shape:"shard",size:9,aspect:.5,wobble:.3,...e})},{name:"halo-wave-grid",effect:"halo-field",title:"Grid wave",blurb:"A tidy grid of short dashes; the wave rolls through it and pushes them aside. Calm and techy.",mount:(t,e)=>r(t,{...x,swatches:v.prism,colorMode:"across",colorScale:1,layout:"grid",spacing:18,size:9,wobble:.12,push:12,...e})},{name:"halo-wave-frost",effect:"halo-field",title:"Frost wave",blurb:"White on black that fades to blue across the screen. On a white page: black fading to blue.",mount:(t,e)=>r(t,{...x,palette:d.frostBlue,colorMode:"fade",colorScale:1,hueSpeed:.008,...e})},{name:"halo-wave-silver",effect:"halo-field",title:"Silver wave",blurb:"White on black that fades into the dark at the far side. On white: black fading to silver.",mount:(t,e)=>r(t,{...x,palette:d.silver,colorMode:"fade",colorScale:1,hueSpeed:.008,...e})},{name:"halo-wave-chrome-silk",effect:"halo-field",title:"Chrome silk",blurb:"Three thin ribbons in chrome tones, bright white to cool metal, lying along the current.",mount:(t,e)=>r(t,{...x,wave:{amp:.09,cycles:1.1,strands:3,gap:.08,bend:.55,spread:.26,floor:.35},palette:d.chrome,colorMode:"fade",colorScale:1.4,hueSpeed:.01,shape:"needle",aspect:.16,size:16,spacing:14,turn:"along",wobble:.12,band:30,edge:10,glow:.12,twinkle:.2,strength:.3,...e})},{name:"halo-wave-moon-tide",effect:"halo-field",title:"Moon tide",blurb:"Five faint tide lines of white dots that cool to blue. Almost nothing until the mouse comes near.",mount:(t,e)=>r(t,{...x,wave:{amp:.06,cycles:1.6,speed:.22,strands:5,gap:.17,bend:.4,spread:.3,floor:.22,harmonic:.45},palette:d.frostBlue,colorMode:"fade",colorScale:1.2,shape:"dot",size:4.5,aspect:1,spacing:15,band:22,edge:8,push:6,...e})},{name:"halo-wave-mist",effect:"halo-field",title:"Mist band",blurb:"A wide, soft band of glowing dashes, white to smoke grey. Like breath on glass.",mount:(t,e)=>r(t,{...x,wave:{amp:.13,cycles:.8,speed:.18,bend:.45,spread:.32,floor:.45,harmonic:.5,breathe:.4},palette:d.silver,colorMode:"fade",colorScale:.9,band:120,edge:30,glow:.35,size:11,...e})},{name:"halo-wave-steel-swing",effect:"halo-field",title:"Steel pendulum",blurb:"The diagonal pendulum wave in steel: white to slate to deep blue, swinging past the mouse.",mount:(t,e)=>r(t,{...x,wave:{amp:.11,cycles:1,bend:.9,spread:.3,floor:.25,tilt:-.22},spring:.55,palette:d.steel,colorMode:"fade",colorScale:1,push:22,...e})},{name:"halo-wave-champagne-braid",effect:"halo-field",title:"Champagne braid",blurb:"Two waves that cross and part, fading from white to champagne and bronze. On white: black to gold.",mount:(t,e)=>r(t,{...x,wave:{amp:.09,cycles:1.3,strands:2,gap:0,bend:.6,harmonic:.55,floor:.32},palette:d.champagne,colorMode:"fade",colorScale:1.2,hueSpeed:.01,turn:"along",shape:"needle",aspect:.18,size:14,wobble:.1,band:40,edge:14,glow:.2,twinkle:.2,strength:.3,...e})},{name:"halo-wave-graphite-grid",effect:"halo-field",title:"Graphite grid",blurb:"A tidy grid of short dashes in silver tones that the wave rolls through. Quiet and exact.",mount:(t,e)=>r(t,{...x,palette:d.silver,colorMode:"fade",colorScale:1,layout:"grid",spacing:18,size:9,wobble:.12,push:12,...e})}];function X(t){return q.find(e=>e.name===t)}function de(t,e,o={}){let s=X(t);if(!s)throw new Error(`unknown ambient preset: ${t}`);return s.mount(e,o)}return ve(He);})();
+</script>
+<script>
+  const hero = document.getElementById('hero');
+  const handle = Ambient.mountAmbient('halo-confetti', hero);
+  window.__ambient = handle;
+  document.getElementById('theme').addEventListener('click', () => {
+    const r = document.documentElement;
+    r.dataset.mode = r.dataset.mode === 'dark' ? 'light' : 'dark';
+  });
+</script>
+</body>
+</html>

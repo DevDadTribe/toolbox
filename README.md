@@ -30,6 +30,20 @@ If a tool saves you an hour, give the repo a star. It is how more people find it
 | `youtube-transcript` | Pulls a YouTube video's transcript so the agent can read and quote it. | `get the transcript of <link>` |
 | `wordpress-client-project` | A step-by-step routine for fixing, auditing or updating a client's WordPress site. | `audit this WordPress site` |
 
+### Design pack
+
+<p align="center"><img src="assets/design-pack.jpg" alt="Three halo backgrounds from the ambient-effects tool: blue confetti, neon, and a heart" width="100%"></p>
+
+| Tool | What it does | How to start it |
+|---|---|---|
+| `ambient-effects` | 74 animated halo backgrounds for a hero, sign-in screen or video: a soft light follows the mouse and lights dashes, dots, hearts, stars or colour waves. Gallery, screenshots, one-line mount, no libraries. | `put a halo background behind this hero` |
+| `web-design` | Pages that look designed, not generated: read the design guide first, look at real examples, use free component libraries, check at phone and desktop width. | `redesign this landing page` |
+| `motion-design` | One set of motion numbers for the site and the video: timing, curves, stagger, captions, sound, and a frame-by-frame review. | `animate this section` |
+| `brief-builder` | Turns your description into a brief with checks the work must pass, then grades the result before showing it. | `write yourself a brief, then build it` |
+| `app-structure` | New app pages and menu items that fit the shell, sign-in rules and scroll layout the app already has. | `add a settings page to this app` |
+| `blender` | Renders your own 3D loops, stills and scroll sequences with Blender from the command line. | `render a glass logo loop in Blender` |
+| `product-studio-lighting` | Lighting and materials for realistic 3D products: softbox reflections, shadows, review frames. | `make this 3D phone look real` |
+
 ### Writing (borrowed with credit)
 
 | Tool | What it does |
@@ -46,8 +60,7 @@ If a tool saves you an hour, give the repo a star. It is how more people find it
 
 ### Coming next
 
-Design pack (animated backgrounds, tile plates, motion and web design rules), writing pack and
-video pack. Each one launches with a video on the DevDad channel.
+Writing pack and video pack. Each one launches with a video on the DevDad channel.
 
 ## Install
 
