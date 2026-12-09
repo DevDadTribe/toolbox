@@ -12,6 +12,7 @@ pinned commit in its own frontmatter (`metadata.source` / `metadata.license` / `
 | [mattpocock/skills](https://github.com/mattpocock/skills) @ `5b15a47f2d` (2026-08-21) — `skills/in-progress/writing-shape` | `skills/writing-shape/SKILL.md` | copied with minimal edits |
 | [mattpocock/skills](https://github.com/mattpocock/skills) (2026-11-28) — `skills/code-review` smell list | `skills/code-smells/SKILL.md` | list adapted, wording ours |
 | [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) @ `b42a45a068` (2026-08-21) — `skills/i-have-adhd` | `skills/quick/SKILL.md` (Mode 1 rules) | principles adapted |
+| [AgriciDaniel/claude-shorts](https://github.com/AgriciDaniel/claude-shorts) @ `a369fad9d8` (2026-04-10) — `scripts/snap_boundaries.py`, `scripts/compute_reframe.py`, scoring rubric | `skills/youtube-edit/SKILL.md` (`scripts/snap_boundaries.py`, `scripts/compute_reframe.py`, `references/clip-scoring.md`) | two scripts copied (one face finder changed), rubric rewritten |
 
 The derived files above stay under their upstream MIT licence. The design pack (ambient-effects, plate-effects, web-design, motion-design, brief-builder, app-structure,
 blender, product-studio-lighting) is original DevTribe Labs work, including the footage in
@@ -23,6 +24,12 @@ The video pack (video-brief-script-shots, long-tutorial-pipeline, narration-and-
 captions-and-chapters, stock-music-thumbnails, video-ads, ad-film-director, review-and-publish)
 is original DevTribe Labs work, scripts included. It ships no music, footage, images or sound
 effects. Public ads and vendor guides it names are cited as research, not copied.
+
+The `youtube-edit` skill does not contain its nine helper skills. Its installer downloads them on the
+user's Mac from their authors' own repos at fixed commits: ghost-editor (kurbaitaev, MIT),
+talking-head-b-roll, lower-thirds and chart-animation (iart-ai/motion-skills, MIT), and five
+HyperFrames skills (heygen-com/hyperframes, Apache 2.0), keeping each licence. Their music and
+sound effects come from those repos and ghost-editor's own installer, not from this repository.
 
 Everything else in this repository
 (our own skills, both output styles, scripts, tests, manifests) is original work by DevTribe Labs,

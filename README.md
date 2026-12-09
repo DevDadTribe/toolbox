@@ -94,6 +94,7 @@ Coding agents save the skill files. Chat apps get the skill as instructions for 
 | `ad-film-director` | Funny, cinematic AI ad films with a narrator, timed shot packs, sound and a cost check that runs before any paid clip. | `make a funny commercial for my app` |
 | `review-and-publish` | A review page for every round, an encode check, approval before any paid or public step, then proof that the published file really plays. | `get this video ready to publish` |
 | `blucaster-video-studio` | The front door for any video made with BluCaster and your own AI agent: quick share videos, tutorials, training, AI presenters, UGC ads, YouTube edits, fixing old videos, live. Connects your agent to BluCaster, picks the recipe and calls the other video tools. | `use BluCaster to make a tutorial for my app` |
+| `youtube-edit` | Edits your own camera or phone recording into a finished YouTube video and Shorts, on your Mac: best take of each line, dead air out, a local transcript, graphics on the spoken word, Shorts that follow your face, chapters and loudness. Stops three times for you to check, never uploads. First run: `bash <skill>/scripts/install.sh` (about 4 GB, Apple silicon). Best-take picking is new: check every pick. | `edit my YouTube video` |
 
 ### Output styles (Claude Code)
 
