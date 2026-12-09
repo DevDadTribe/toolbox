@@ -2,24 +2,21 @@
 """Fix the names speech-to-text gets wrong, in a transcript.json from talking-head-b-roll's transcribe.mjs.
     python3 fix_names.py transcript.json        (rewrites it in place, prints each change)
 Your own names live in the settings file (see settings.example.json): "names": [["heard", "meant"], ...].
-"heard" is a regular expression matched on whole words, case ignored. A few common tech names are built in."""
+"heard" is a regular expression matched on whole words, case ignored. There is no built-in list on purpose:
+a word pair like "I message" is ordinary speech, so only names you add are changed."""
 import json, os, re, sys
 
-BUILT_IN = [  # (heard, meant)
-    (r"you ?tube", "YouTube"), (r"chat ?g ?p ?t", "ChatGPT"), (r"i ?message", "iMessage"),
-    (r"hub ?spot", "HubSpot"), (r"go ?high ?level", "GoHighLevel"), (r"pipe ?drive", "Pipedrive"),
-]
 
 def settings_path():
     return os.environ.get("YOUTUBE_EDIT_SETTINGS") or os.path.join(
         os.path.expanduser("~"), ".config", "youtube-edit", "settings.json")
 
 def load_fixes(path):
-    fixes = list(BUILT_IN)
+    fixes = []
     if os.path.exists(path):
         for pair in json.load(open(path)).get("names", []):
             if isinstance(pair, list) and len(pair) == 2 and all(isinstance(x, str) and x for x in pair):
-                fixes.insert(0, (pair[0], pair[1]))  # your own names win over the built-in ones
+                fixes.append((pair[0], pair[1]))
     return fixes
 
 def fix(text, fixes, log):

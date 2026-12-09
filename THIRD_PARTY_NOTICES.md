@@ -12,7 +12,7 @@ pinned commit in its own frontmatter (`metadata.source` / `metadata.license` / `
 | [mattpocock/skills](https://github.com/mattpocock/skills) @ `5b15a47f2d` (2026-08-21) — `skills/in-progress/writing-shape` | `skills/writing-shape/SKILL.md` | copied with minimal edits |
 | [mattpocock/skills](https://github.com/mattpocock/skills) (2026-11-28) — `skills/code-review` smell list | `skills/code-smells/SKILL.md` | list adapted, wording ours |
 | [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) @ `b42a45a068` (2026-08-21) — `skills/i-have-adhd` | `skills/quick/SKILL.md` (Mode 1 rules) | principles adapted |
-| [AgriciDaniel/claude-shorts](https://github.com/AgriciDaniel/claude-shorts) @ `a369fad9d8` (2026-04-10) — `scripts/snap_boundaries.py`, `scripts/compute_reframe.py`, scoring rubric | `skills/youtube-edit/SKILL.md` (`scripts/snap_boundaries.py`, `scripts/compute_reframe.py`, `references/clip-scoring.md`) | two scripts copied (one face finder changed), rubric rewritten |
+| [AgriciDaniel/claude-shorts](https://github.com/AgriciDaniel/claude-shorts) @ `a369fad9d8` (2026-04-10) — `scripts/snap_boundaries.py`, `scripts/compute_reframe.py`, scoring rubric | `skills/youtube-edit/scripts/snap_boundaries.py` (copied), `skills/youtube-edit/scripts/compute_reframe.py` (face finder changed), `skills/youtube-edit/references/clip-scoring.md` (rubric rewritten) | the two scripts stay MIT; `skills/youtube-edit/SKILL.md` and the rest of that folder are ours, AGPL |
 
 The derived files above stay under their upstream MIT licence. The design pack (ambient-effects, plate-effects, web-design, motion-design, brief-builder, app-structure,
 blender, product-studio-lighting) is original DevTribe Labs work, including the footage in
@@ -74,6 +74,34 @@ Source: https://github.com/ayghri/i-have-adhd
 MIT License
 
 Copyright (c) 2026 Ayoub Ghriss
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## AgriciDaniel/claude-shorts
+
+Source: https://github.com/AgriciDaniel/claude-shorts
+
+```
+MIT License
+
+Copyright (c) 2026 Daniel Agrici
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

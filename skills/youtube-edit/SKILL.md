@@ -11,14 +11,15 @@ metadata:
 
 AI does the rough cut, the graphics and the clips. You make the final taste pass.
 
-In this file, `KIT` means the folder this SKILL.md is in. The helper skills live in
-`~/.agents/skills/` (Codex) and are linked into `~/.claude/skills/` (Claude Code).
+In this file, `KIT` means the folder this SKILL.md is in, and `SKILLS` means the folder the
+helper skills live in: `~/.agents/skills` (or `$YOUTUBE_EDIT_SKILLS_DIR` if the person set it).
+Claude Code sees them through links in `~/.claude/skills`.
 
 ## 0. Once per Mac
 
 Run `bash KIT/scripts/install.sh`. It downloads the nine helper skills from their authors' own
 GitHub repos at fixed commits, then sets up ffmpeg, Python, a local speech model and the rest
-(about 4 GB, 10 to 30 minutes). Safe to run again. Tell the person how long it takes before you
+(about 4.5 GB, 10 to 30 minutes). Safe to run again. Tell the person how long it takes before you
 start it. If it stops, read the last line: it says what to do.
 
 Settings live in `~/.config/youtube-edit/settings.json` (the installer makes it):
@@ -33,8 +34,10 @@ Settings live in `~/.config/youtube-edit/settings.json` (the installer makes it)
 - Speech-to-text runs on the Mac. Video never leaves it.
 - Gemini stays off unless the person adds their own key. ghost-editor would send video frames to
   Google for its B-roll vision check, so say that plainly before anyone sets `GEMINI_API_KEY`.
-- HyperFrames sends usage reports by default. Always run it through `KIT/scripts/hf-quiet.sh`;
-  the installer also switched them off inside ghost-editor.
+- HyperFrames sends usage reports by default. The installer switches them off in
+  `~/.hyperframes/config.json` and inside ghost-editor. Run HyperFrames through
+  `KIT/scripts/hf-quiet.sh` too. If a HyperFrames skill offers to send a usage note
+  (`hyperframes events`), skip it.
 - Never upload anything. The person publishes.
 
 ## 1. Bring the footage in
@@ -45,20 +48,23 @@ Settings live in `~/.config/youtube-edit/settings.json` (the installer makes it)
 
 ## 2. Takes and dead air (ghost-editor)
 
-- **One clean take**: `~/.venvs/media/bin/python ~/.agents/skills/ghost-editor/scripts/autocut.py in.mp4 --vad --min 0.35`
+- **One clean take**: `~/.venvs/media/bin/python SKILLS/ghost-editor/scripts/autocut.py in.mp4 --vad --min 0.35`
   prints the speech islands with pauses removed. Cut them with ffmpeg; keep 0.10 s of breath at each edge.
-- **Many takes** (retakes, false starts): ghost-editor's raw-cut chain picks the best take of each
-  sentence: `rawcut_prep.sh -> vad_pauses.py -> islands_tx.py -> facescan.py --pts -> takes.py -> plan_cut.py -> subcheck.py -> assemble.py --plan -> voice_smooth.py --plan -> qa_cut.py`.
-  Read `ghost-editor/references/take-selection.md` first.
-- **Stop 1:** show the person `scripts/approval_sheet.py`'s page (a frame at every cut) and wait
-  for their OK before assembling. Best-take picking is new in this kit: tell them to check every pick.
-- ghost-editor's 19 styles make vertical reels. For a 16:9 YouTube video use only its cut tools,
-  then come back here.
+- **Many takes** (retakes, false starts): ghost-editor's raw-cut steps pick the best take of each
+  sentence: `rawcut_prep.sh -> vad_pauses.py -> islands_tx.py -> facescan.py --pts -> takes.py -> plan_cut.py -> subcheck.py`.
+  Read `SKILLS/ghost-editor/references/take-selection.md` first. Stop there: ghost-editor's own
+  assemble step makes a vertical reel, not a YouTube video.
+- **Stop 1:** `python3 KIT/scripts/cut_from_plan.py build/plan.json in.mp4 --sheet takes/` makes
+  `takes/index.html` with the first and last frame and the words of every kept piece. Show it and
+  wait for the person's OK. Best-take picking is new in this kit: tell them to check every pick.
+- Then cut the 16:9 master at the camera's own size:
+  `python3 KIT/scripts/cut_from_plan.py build/plan.json in.mp4 --out cut.mp4`.
+- ghost-editor's 19 styles make vertical reels. Use them only for a reel, never for the long video.
 
 ## 3. Transcript with word times
 
-`node ~/.agents/skills/talking-head-b-roll/scripts/transcribe.mjs cut.mp4 transcript.json --engine whisper`
-(local whisper.cpp). Then always `python3 KIT/scripts/fix_names.py transcript.json`.
+`node SKILLS/talking-head-b-roll/scripts/transcribe.mjs cut.mp4 transcript.json --engine whisper`
+(local whisper.cpp; keep `--engine whisper`, the other engines upload the audio). Then always `python3 KIT/scripts/fix_names.py transcript.json`.
 
 Transcribe the CUT file, not the raw one, so every time matches the edit.
 
