@@ -124,10 +124,43 @@ test("a re-run keeps the person's files, links and folders that are not the kit'
   assert.ok(existsSync(path.join(skills, "ghost-editor", "styles", "my-style.json")));
   assert.equal(readFileSync(path.join(skills, "ghost-editor", "scripts", "hf.sh"), "utf8").match(/HYPERFRAMES_NO_TELEMETRY=1/g).length, 1, "a re-run must not add the line twice");
 
+  writeFileSync(path.join(skills, "lower-thirds", ".youtube-edit-kit"), "iart-ai/motion-skills an-older-commit\n");
+  writeFileSync(path.join(skills, "lower-thirds", "my-notes.txt"), "mine");
+  const update = runInstall(home, fetchDir);
+  assert.equal(update.status, 0, update.stderr);
+  assert.deepEqual(readdirSync(skills).filter((n) => n.startsWith("lower-thirds")), ["lower-thirds"], "an old copy must not stay in the skills folder");
+  const backups = readdirSync(path.join(home, ".youtube-edit-kit-backups"));
+  assert.equal(backups.length, 1);
+  assert.equal(readFileSync(path.join(home, ".youtube-edit-kit-backups", backups[0], "my-notes.txt"), "utf8"), "mine");
+
   const other = path.join(root, "home2"); mkdirSync(path.join(other, ".agents", "skills", "chart-animation"), { recursive: true });
   writeFileSync(path.join(other, ".agents", "skills", "chart-animation", "notes.txt"), "mine");
   const refused = runInstall(other, fetchDir);
   assert.notEqual(refused.status, 0);
   assert.match(refused.stderr, /not made by this kit/);
   assert.equal(readFileSync(path.join(other, ".agents", "skills", "chart-animation", "notes.txt"), "utf8"), "mine");
+});
+
+const hasFfmpeg = spawnSync("ffmpeg", ["-version"]).status === 0;
+
+test("the 16:9 cut keeps sound and picture together through a split edit", { skip: !hasFfmpeg && "ffmpeg is not installed" }, () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "yt-cut-"));
+  const src = path.join(dir, "in.mp4");
+  execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=640x360:r=30:d=10",
+    "-f", "lavfi", "-i", "sine=frequency=440:duration=10", "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", src]);
+  const early = 4 / 30; // the picture of piece 2 starts 4 frames before its sound (a split edit)
+  const plan = { pieces: [
+    { a: 0, b: 2, va: 0, vb: 2 - early },
+    { a: 4, b: 6, va: 4 - early, vb: 6 },
+    { a: 8, b: 9.5, va: 8, vb: 9.5 },
+  ] };
+  writeFileSync(path.join(dir, "plan.json"), JSON.stringify(plan));
+  const out = path.join(dir, "cut.mp4");
+  execFileSync("python3", ["-I", path.join(KIT, "scripts", "cut_from_plan.py"), path.join(dir, "plan.json"), src, "--out", out]);
+  const len = (kind) => Number(execFileSync("ffprobe", ["-v", "error", "-select_streams", kind, "-show_entries",
+    "stream=duration", "-of", "csv=p=0", out]).toString().trim());
+  assert.ok(Math.abs(len("v:0") - 5.5) < 0.05, `picture is ${len("v:0")} s, expected 5.5`);
+  assert.ok(Math.abs(len("a:0") - 5.5) < 0.05, `sound is ${len("a:0")} s, expected 5.5`);
+  const silence = spawnSync("ffmpeg", ["-i", out, "-af", "silencedetect=n=-40dB:d=0.05", "-f", "null", "-"], { encoding: "utf8" }).stderr;
+  assert.doesNotMatch(silence, /silence_start/, "the cut put a silent gap into the voice");
 });

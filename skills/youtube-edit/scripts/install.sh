@@ -15,6 +15,7 @@ SKILLS_ONLY=0
 K="${YOUTUBE_EDIT_SKILLS_DIR:-$HOME/.agents/skills}"
 LOG="$HOME/Library/Logs/youtube-edit-install.log"
 MARK=".youtube-edit-kit"
+BACKUP="$HOME/.youtube-edit-kit-backups"   # outside every skills folder, so no app sees two copies
 HELPERS="ghost-editor talking-head-b-roll lower-thirds chart-animation hyperframes hyperframes-cli media-use reverse-any-video style-sampling"
 say() { echo "== $*"; }
 die() { echo "STOPPED: $*" >&2; exit 1; }
@@ -66,8 +67,8 @@ Changes made by the kit: $6
 EOF
   printf '%s %s\n' "$3" "$4" > "$stage/$MARK"
   if [ -e "$dest" ]; then  # a different pinned version: keep the old copy, never delete it
-    local old="$dest.before-$(date +%Y%m%d-%H%M%S)"
-    mv "$dest" "$old"
+    local old="$BACKUP/$2-$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$BACKUP"; mv "$dest" "$old"
     echo "Note: your earlier $2 is kept at $old. Copy anything of yours (.env, styles, taste.json) back, then delete it."
   fi
   mv "$stage" "$dest"

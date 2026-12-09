@@ -57,7 +57,7 @@ Settings live in `~/.config/youtube-edit/settings.json` (the installer makes it)
 - **Stop 1:** `python3 KIT/scripts/cut_from_plan.py build/plan.json in.mp4 --sheet takes/` makes
   `takes/index.html` with the first and last frame and the words of every kept piece. Show it and
   wait for the person's OK. Best-take picking is new in this kit: tell them to check every pick.
-- Then cut the 16:9 master at the camera's own size:
+- Then cut the 16:9 master at the camera's own size, at 30 fps (ghost-editor plans every cut on a 30 fps grid):
   `python3 KIT/scripts/cut_from_plan.py build/plan.json in.mp4 --out cut.mp4`.
 - ghost-editor's 19 styles make vertical reels. Use them only for a reel, never for the long video.
 

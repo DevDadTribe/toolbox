@@ -3,7 +3,8 @@
     python3 cut_from_plan.py build/plan.json in.mp4 --sheet takes/          a picture of each piece + takes/index.html
     python3 cut_from_plan.py build/plan.json in.mp4 --out cut.mp4           the cut, at the source's own size
 plan.json is plan_cut.py's output: pieces with the voice at a/b and the picture at va/vb (raw seconds).
-ghost-editor's own assemble step makes a vertical reel; this keeps the original frame for a long video."""
+ghost-editor's own assemble step makes a vertical reel; this keeps the original frame for a long video.
+The cut is 30 fps, because plan_cut.py places every cut on a 30 fps grid."""
 import argparse, html, json, os, subprocess, sys
 
 FPS = 30
@@ -48,13 +49,15 @@ def sheet(ps, src, folder):
 
 
 def cut(ps, src, out):
-    parts, labels = [], []
-    for i, p in enumerate(ps):
-        parts.append(f"[0:v]fps={FPS},trim=start={p['va']:.4f}:end={p['vb']:.4f},setpts=PTS-STARTPTS[v{i}]")
-        parts.append(f"[0:a]atrim=start={p['a']:.4f}:end={p['b']:.4f},asetpts=PTS-STARTPTS[a{i}]")
-        labels.append(f"[v{i}][a{i}]")
-    parts.append("".join(labels) + f"concat=n={len(ps)}:v=1:a=1[v][a]")
-    ffmpeg(["-i", src, "-filter_complex", ";".join(parts), "-map", "[v]", "-map", "[a]",
+    # Picture and voice are two separate chains. In a split edit a piece's picture (va/vb) and voice (a/b)
+    # differ by a few frames; joined piece by piece they would leave gaps and drift. Joined as two whole
+    # chains, the totals match and every cut lines up, as in ghost-editor's own assemble step.
+    v = [f"[0:v]fps={FPS},trim=start={p['va']:.4f}:end={p['vb']:.4f},setpts=PTS-STARTPTS[v{i}]" for i, p in enumerate(ps)]
+    a = [f"[0:a]atrim=start={p['a']:.4f}:end={p['b']:.4f},asetpts=PTS-STARTPTS[a{i}]" for i, p in enumerate(ps)]
+    n = len(ps)
+    graph = ";".join(v + a + ["".join(f"[v{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[v]",
+                              "".join(f"[a{i}]" for i in range(n)) + f"concat=n={n}:v=0:a=1[a]"])
+    ffmpeg(["-i", src, "-filter_complex", graph, "-map", "[v]", "-map", "[a]",
             "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "256k", "-ar", "48000", out])
     total = sum(p["b"] - p["a"] for p in ps)
