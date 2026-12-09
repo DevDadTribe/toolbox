@@ -1,4 +1,10 @@
 <p align="center"><img src="assets/banner.jpg" alt="DevDad's Toolbox: free AI coding skills for Claude Code, Codex and Cursor" width="100%"></p>
+<p align="center">
+  <a href="https://github.com/DevDadTribe/toolbox/stargazers"><img src="https://img.shields.io/github/stars/DevDadTribe/toolbox?style=flat&label=stars&color=2563eb" alt="GitHub stars"></a>
+  <a href="https://devtribe.ai/devdad#mcp"><img src="https://img.shields.io/badge/MCP-devtribe.ai%2Fmcp-111827" alt="DevDad MCP: devtribe.ai/mcp"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-4b5563" alt="License: AGPL-3.0"></a>
+  <a href="https://www.skool.com/devdad"><img src="https://img.shields.io/badge/community-free%20on%20Skool-7c3aed" alt="Free DevDad community on Skool"></a>
+</p>
 
 # DevDad's Toolbox
 
@@ -10,6 +16,21 @@ keys, no network calls you did not ask for. Built and used every day by DevDad a
 [DevTribe Labs](https://devtribe.ai).
 
 If a tool saves you an hour, give the repo a star. It is how more people find it.
+
+## Add DevDad to any AI in one paste
+
+The DevDad MCP is one address, `https://devtribe.ai/mcp`, that hands these skills to your AI.
+No sign-in. It only reads: it never changes anything on your computer.
+
+| Your AI | What to do |
+|---|---|
+| Claude Code | `claude mcp add --transport http devdad https://devtribe.ai/mcp`, then start a new session. |
+| Codex | `codex mcp add devdad --url https://devtribe.ai/mcp`, then start a new task. |
+| Cursor | Settings, then MCP, then add a server with the address above. |
+| Claude or ChatGPT | Claude: Settings, Connectors, Add custom connector. ChatGPT: turn on developer mode, then add a connector. Paste the address. |
+
+Then ask your AI: "Set me up like DevDad for video", or "Install the DevDad web design skill".
+Coding agents save the skill files. Chat apps get the skill as instructions for that chat.
 
 ## What is in the box
 
@@ -81,9 +102,9 @@ If a tool saves you an hour, give the repo a star. It is how more people find it
 | `ELI5` | Plain words, short sentences. Says NOT VERIFIED instead of guessing, then goes and checks. |
 | `answer-first` | The result in sentence one, one recommendation, no running commentary. |
 
-### Coming next
+### Install guide
 
-A page at devtribe.ai/toolbox with an install guide and a video walkthrough for each pack.
+The page [devtribe.ai/toolbox](https://devtribe.ai/toolbox) has the install guide for each pack.
 
 ## Install
 
