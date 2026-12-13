@@ -109,3 +109,4 @@ Both scripts need only Python 3 (and ffmpeg for the master). Run them with `pyth
 - When the person corrects a cut, write the fix into your own checks file the same turn, so the
   next ad does not repeat it.
 
+
