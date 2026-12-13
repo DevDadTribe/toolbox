@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# One-time setup of the YouTube edit kit on a Mac with Apple silicon. Safe to run again: it keeps
-# your files, your keys and everything already downloaded.
-#   bash <this skill>/scripts/install.sh               skills and tools (about 4.5 GB, 10 to 30 minutes)
-#   bash <this skill>/scripts/install.sh --skills-only only the nine helper skills (seconds)
-#
+# Review first with --plan. After review replace --plan with --reviewed <ID>.
+# Add --skills-only before either flag to skip tool setup.
 # This kit ships only DevDad's own files. The nine helper skills are other people's open-source
 # work, so this script downloads each one from its author's own GitHub repo at a fixed commit,
 # keeps its licence, and makes three small changes listed in each NOTICE.md. Music and sound
@@ -11,7 +8,7 @@
 set -euo pipefail
 
 SKILLS_ONLY=0
-[ "${1:-}" = "--skills-only" ] && SKILLS_ONLY=1
+[ "${1:-}" = "--skills-only" ] && { SKILLS_ONLY=1; shift; }
 K="${YOUTUBE_EDIT_SKILLS_DIR:-$HOME/.agents/skills}"
 LOG="$HOME/Library/Logs/youtube-edit-install.log"
 MARK=".youtube-edit-kit"
@@ -20,23 +17,40 @@ HELPERS="ghost-editor talking-head-b-roll lower-thirds chart-animation hyperfram
 say() { echo "== $*"; }
 die() { echo "STOPPED: $*" >&2; exit 1; }
 
-[ "$(uname -s)" = "Darwin" ] || die "this kit runs on a Mac only."
-[ "$(uname -m)" = "arm64" ] || [ -n "${YOUTUBE_EDIT_TEST_FETCH:-}" ] || die "this kit needs a Mac with Apple silicon (M1 or newer)."
-command -v git >/dev/null || die "git is missing. Run: xcode-select --install"
-mkdir -p "$K" "$(dirname "$LOG")"; : > "$LOG"
-
 # ---- 1. The nine helper skills, each from its author's repo at a fixed commit ----
 # repo | full commit | licence
 GHOST="kurbaitaev/ghost-editor|68584c7f4eb73690bb9f5b63c4039149222f16fc|MIT"
 MOTION="iart-ai/motion-skills|eaa73411fc299ef205c89ada88f0d74f018378d1|MIT"
 HYPER="heygen-com/hyperframes|e8b2710d909b18037c4a4a8befb8942cfb094bed|Apache-2.0"
 
+# Bind acknowledgement to this installer, its pins, destination and selected mode.
+# No downloads, directory creation, log truncation or settings writes before review.
+review_id="$( { printf '%s\0' "$SKILLS_ONLY" "$HOME" "$K" "${YOUTUBE_EDIT_SETTINGS:-}"; cat "$0"; } | shasum -a 256 | cut -d " " -f 1)"
+if [ "$#" = 1 ] && [ "$1" = --plan ]; then
+  printf '%s\n' "Helper sources (repository | commit | licence)" "$GHOST" "$MOTION" "$HYPER"
+  echo "Install $HELPERS in $K. Link into Claude when applicable. Back up older kit folders."
+  echo "Set HyperFrames telemetry off. Create settings at ${YOUTUBE_EDIT_SETTINGS:-$HOME/.config/youtube-edit/settings.json}."
+  if [ "$SKILLS_ONLY" = 0 ]; then
+    echo "Full setup runs third-party code. Review these additional downloads and the helper scripts first."
+    echo "Homebrew: ffmpeg node yt-dlp python@3.11 whisper-cpp. PyPI: numpy opencv-python pillow openai-whisper scipy."
+    echo "Hugging Face: ggerganov/whisper.cpp small.en model. npm: playwright-core@1."
+    echo "Ghost Editor: setup_audioqa.sh, library_restore.py (licensed sounds), doctor.sh."
+    echo "Package versions and model contents can change. Use --skills-only to skip these steps."
+  fi
+  echo "Review ID: $review_id"
+  exit 0
+fi
+[ "$#" = 2 ] && [ "$1" = --reviewed ] && [ "$2" = "$review_id" ] ||
+  die "Review required. Run with --plan, check each source, then use --reviewed <ID> in the same mode."
+
+[ "$(uname -s)" = "Darwin" ] || die "this kit runs on a Mac only."
+[ "$(uname -m)" = "arm64" ] || die "this kit needs a Mac with Apple silicon (M1 or newer)."
+command -v git >/dev/null || die "git is missing. Run: xcode-select --install"
+mkdir -p "$K" "$(dirname "$LOG")"; : > "$LOG"
+
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 
 fetch() { # repo commit dir
-  if [ -n "${YOUTUBE_EDIT_TEST_FETCH:-}" ]; then  # tests only: a local folder stands in for GitHub
-    cp -R "$YOUTUBE_EDIT_TEST_FETCH/${1##*/}" "$3"; return
-  fi
   git init -q "$3"
   git -C "$3" fetch -q --depth 1 "https://github.com/$1.git" "$2" || die "could not download $1. Check your internet and try again."
   git -C "$3" checkout -q FETCH_HEAD
@@ -44,10 +58,12 @@ fetch() { # repo commit dir
 }
 
 # Returns 0 when the folder is already this kit's copy at this commit (nothing to do).
-current() { [ -f "$K/$1/$MARK" ] && [ "$(cat "$K/$1/$MARK")" = "$2 $3" ]; }
+current() { [ ! -L "$K/$1" ] && [ -f "$K/$1/$MARK" ] && [ "$(cat "$K/$1/$MARK")" = "$2 $3" ]; }
 
 place() { # source-dir name repo commit licence changes repo-root
   local src="$1" name="$2" dest="$K/$2" stage="$K/.$2.installing"
+  [ ! -L "$dest" ] || die "refusing a symlink at $dest"
+  [ -z "$(find "$src" -type l -print -quit)" ] || die "unexpected symbolic link in $name"
   if [ -e "$dest" ] && [ ! -f "$dest/$MARK" ]; then
     die "$dest already exists and was not made by this kit. Move it away, then run this again."
   fi
@@ -172,7 +188,7 @@ say "ghost-editor pause finder"
 say "ghost-editor sound pack (licensed music and sound effects only, no meme rips)"
 "$HOME/.venvs/media/bin/python" -I "$K/ghost-editor/scripts/library_restore.py" --licensed-only >>"$LOG" 2>&1
 say "page renderer for graphics and name straps"
-for s in talking-head-b-roll lower-thirds; do (cd "$K/$s" && npm i --no-audit --no-fund --silent playwright-core@1 >>"$LOG" 2>&1); done
+for s in talking-head-b-roll lower-thirds; do (cd "$K/$s" && npm i --ignore-scripts --no-audit --no-fund --silent playwright-core@1 >>"$LOG" 2>&1); done
 say "check"
 export HYPERFRAMES_NO_TELEMETRY=1 DO_NOT_TRACK=1 HYPERFRAMES_NO_UPDATE_CHECK=1
 (cd "$TMP" && WHISPER="$HOME/.venvs/media/bin/whisper" bash "$K/ghost-editor/scripts/doctor.sh" 2>&1 | grep -E "MISS|ok +whisper|ok +hyperframes" || true)
