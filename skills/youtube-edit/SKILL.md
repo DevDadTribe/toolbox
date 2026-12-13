@@ -17,10 +17,13 @@ Claude Code sees them through links in `~/.claude/skills`.
 
 ## 0. Once per Mac
 
-Run `bash KIT/scripts/install.sh`. It downloads the nine helper skills from their authors' own
-GitHub repos at fixed commits, then sets up ffmpeg, Python, a local speech model and the rest
-(about 4.5 GB, 10 to 30 minutes). Safe to run again. Tell the person how long it takes before you
-start it. If it stops, read the last line: it says what to do.
+Run `bash KIT/scripts/install.sh --plan` before setup. Review the listed commits, helper
+scripts, licenses, network access, package sources and files they can change. Show the person
+the plan and get their permission. Never treat the printed ID as permission. Full setup runs
+third-party code and can download changing packages (about 4.5 GB, 10 to 30 minutes).
+If you cannot vet those tools, use `--skills-only --plan` for just the pinned helpers or stop.
+After review use `bash KIT/scripts/install.sh --reviewed <ID>` with the matching ID. For
+helpers alone put `--skills-only` before `--reviewed`. Review again if the ID changes.
 
 Settings live in `~/.config/youtube-edit/settings.json` (the installer makes it):
 

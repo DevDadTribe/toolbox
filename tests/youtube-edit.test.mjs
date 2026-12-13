@@ -91,11 +91,31 @@ function fixtureRepos(root) {
 }
 
 function runInstall(home, fetchDir) {
-  return spawnSync("bash", [path.join(KIT, "scripts", "install.sh"), "--skills-only"], {
-    encoding: "utf8",
-    env: { PATH: process.env.PATH, HOME: home, YOUTUBE_EDIT_TEST_FETCH: fetchDir },
-  });
+  // Substitute fixture downloads in the test copy only. Production has no fetch override.
+  const script = path.join(fetchDir, "fixture-install.sh");
+  writeFileSync(script, install.replace(/fetch\(\) \{[^]*?\n\}/,
+    'fetch() { cp -R "$FIXTURES/${1##*/}" "$3"; }').replace('$(uname -m)', 'arm64'));
+  const options = { encoding: "utf8", env: { PATH: process.env.PATH, HOME: home, FIXTURES: fetchDir } };
+  const plan = execFileSync("bash", [script, "--skills-only", "--plan"], options);
+  const digest = plan.match(/Review ID: ([a-f0-9]{64})/)[1];
+  return spawnSync("bash", [script, "--skills-only", "--reviewed", digest], options);
 }
+
+test("unreviewed, stale or wrong-mode plans cannot start setup", () => {
+  const home = mkdtempSync(path.join(tmpdir(), "yt-preflight-"));
+  const script = path.join(KIT, "scripts", "install.sh");
+  const options = { encoding: "utf8", env: { PATH: process.env.PATH, HOME: home } };
+  const plan = execFileSync("bash", [script, "--skills-only", "--plan"], options);
+  const digest = plan.match(/Review ID: ([a-f0-9]{64})/)[1];
+  assert.match(plan, /heygen-com/);
+  for (const args of [[], ["--skills-only"], ["--reviewed", digest], ["--skills-only", "--reviewed", "old"]]) {
+    const result = spawnSync("bash", [script, ...args], options);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /review/i);
+  }
+  assert.deepEqual(readdirSync(home), []);
+  assert.doesNotMatch(install, /YOUTUBE_EDIT_TEST_FETCH/);
+});
 
 test("a re-run keeps the person's files, links and folders that are not the kit's", { skip: process.platform !== "darwin" && "the installer runs on a Mac only" }, () => {
   const root = mkdtempSync(path.join(tmpdir(), "yt-install-"));
