@@ -184,7 +184,7 @@ test("the 16:9 cut keeps sound and picture together through a split edit", { ski
   const silence = spawnSync("ffmpeg", ["-i", out, "-af", "silencedetect=n=-40dB:d=0.05", "-f", "null", "-"], { encoding: "utf8" }).stderr;
   assert.doesNotMatch(silence, /silence_start/, "the cut put a silent gap into the voice");
 
-  // S5: --fps preserves a non-30 rational frame rate (29.97 = 30000/1001).
+  // S5 & R2-M1: --fps preserves rational rates (30000/1001, 25) AND keeps picture/audio synced across many off-grid pieces.
   const srcNtsc = path.join(dir, "in_2997.mp4");
   const outNtsc = path.join(dir, "cut_2997.mp4");
   execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30000/1001:d=4",
@@ -195,6 +195,47 @@ test("the 16:9 cut keeps sound and picture together through a split edit", { ski
   const avgRate = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries",
     "stream=avg_frame_rate", "-of", "csv=p=0", outNtsc], { encoding: "utf8" }).trim();
   assert.equal(avgRate, "30000/1001", `expected 30000/1001, got ${avgRate}`);
+
+  // 25 off-grid (30 fps grid) pieces cut at 25 fps must not drift apart in the middle or end.
+  const src25 = path.join(dir, "flash25.mp4");
+  const out25 = path.join(dir, "cut25.mp4");
+  execFileSync("ffmpeg", [
+    "-loglevel", "error",
+    "-f", "lavfi", "-i", "color=c=black:s=64x36:r=25:d=16,format=gray,geq=lum='if(lt(mod(T,1.0),0.12),230,16)'",
+    "-f", "lavfi", "-i", "aevalsrc='if(lt(mod(t,1.0),0.12),0.6*sin(2*PI*1000*t),0.001)':s=48000:d=16",
+    "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", src25,
+  ]);
+  const offGridPieces = [];
+  for (let i = 0; i < 25; i++) {
+    const a = Number(((i * 16) / 30).toFixed(4));
+    const b = Number(((i * 16 + 11) / 30).toFixed(4));
+    offGridPieces.push({ a, b, va: a, vb: b });
+  }
+  const plan25 = path.join(dir, "plan25.json");
+  writeFileSync(plan25, JSON.stringify({ pieces: offGridPieces }));
+  execFileSync("python3", ["-I", "-B", path.join(KIT, "scripts", "cut_from_plan.py"), plan25, src25, "--out", out25, "--fps", "25"]);
+  const avg25 = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries",
+    "stream=avg_frame_rate", "-of", "csv=p=0", out25], { encoding: "utf8" }).trim();
+  assert.equal(avg25, "25/1");
+  const lagCheck25 = JSON.parse(execFileSync("python3", ["-I", "-B", "-c", `
+import array, json, math, subprocess
+rv = subprocess.check_output(["ffmpeg","-v","error","-i",${JSON.stringify(out25)},"-vf","fps=100:start_time=0,scale=16:9","-an","-f","rawvideo","-pix_fmt","rgb24","-"])
+ra = subprocess.check_output(["ffmpeg","-v","error","-i",${JSON.stringify(out25)},"-af","aresample=16000:async=1:first_pts=0","-vn","-ac","1","-ar","16000","-f","s16le","-"])
+fb = 16*9*3; nf = len(rv)//fb
+vs = [1.0 if sum(rv[i*fb:(i+1)*fb])/fb > 100 else 0.0 for i in range(nf)]
+s = array.array("h"); s.frombytes(ra); hop = 16000.0/100; na = int(len(s)/hop)
+as_ = [1.0 if math.sqrt(sum(x*x for x in s[round(i*hop):round((i+1)*hop)])/hop) > 2000 else 0.0 for i in range(na)]
+n = min(len(vs), len(as_)); half = n // 2
+lags = []
+for lo, hi in ((0, half), (half, n)):
+    vsub, asub = vs[lo:hi], as_[lo:hi]
+    best = max(range(-30, 31), key=lambda k: sum(vsub[j+k]*asub[j] for j in range(max(0,-k), min(len(vsub), len(vsub)-k))))
+    lags.append(best * 10)
+print(json.dumps(lags))
+`], { encoding: "utf8" }));
+  for (const ms of lagCheck25) {
+    assert.ok(Math.abs(ms) <= 30, `25 fps multi-piece cut drifted to ${ms} ms (lags: ${JSON.stringify(lagCheck25)})`);
+  }
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -290,10 +331,13 @@ test("probe_streams flags rate mismatches, multi-track audio, hidden VFR, MKV 60
     assert.equal(vfrRes.status, 1);
     assert.match(vfrRes.stdout, /frame timestamp jitter/i);
 
-    // L4: Truncated MP4 fails with exit 2 when ffprobe reports partial-file/corrupt errors on stderr.
-    const truncRes = spawnSync("python3", ["-I", "-B", script, "--strict", "--scan-frames", "120", truncMp4], { encoding: "utf8" });
+    // L4 & R2-L3: Truncated MP4 fails with exit 2 while still reporting healthy sibling files.
+    const truncRes = spawnSync("python3", ["-I", "-B", script, "--strict", "--scan-frames", "120", "--json", cam30a, truncMp4], { encoding: "utf8" });
     assert.equal(truncRes.status, 2);
     assert.match(truncRes.stderr, /partial file|errors/i);
+    const truncPayload = JSON.parse(truncRes.stdout);
+    assert.equal(truncPayload.sources.length, 1, "healthy files must still be reported when another file errors");
+    assert.equal(truncPayload.errors.length, 1);
 
     // Network URL rejected.
     const badUrl = spawnSync("python3", ["-I", "-B", script, "https://example.com/feed.mp4"], { encoding: "utf8" });
@@ -549,11 +593,11 @@ test("sync_gate enforces clocks, audio holes, rotation, hashes, multi-camera ove
   }
 });
 
-test("lipsync_check aligns delayed streams, stays accurate at 60 fps, enforces network sandbox, and rejects bad inputs", { skip: !hasFfmpeg && "ffmpeg is not installed" }, () => {
+test("lipsync_check aligns MP4 and TS streams, stays accurate at 60 fps, filters false positives, enforces sandbox, and rejects bad inputs", { skip: !hasFfmpeg && "ffmpeg is not installed" }, () => {
   const script = path.join(KIT, "scripts", "lipsync_check.py");
   const dir = mkdtempSync(path.join(tmpdir(), "yt-lipsync-"));
   try {
-    // S1 & S2: Build real MP4s with speech-like visual+audio bursts: in-sync, +400ms late video, -400ms late audio.
+    // S1 & R2-S1: Build real MP4 AND MPEG-TS (.ts) clips with speech-like bursts: in-sync, +400ms late video, -400ms late audio.
     const baseV = path.join(dir, "v.mp4");
     const baseA = path.join(dir, "a.m4a");
     const cond = "between(T,1.0,1.4)+between(T,2.2,2.6)+between(T,3.7,4.2)+between(T,5.1,5.5)";
@@ -568,8 +612,8 @@ test("lipsync_check aligns delayed streams, stays accurate at 60 fps, enforces n
       "-i", `aevalsrc='sin(2*PI*440*t)*(0.01+0.5*(${acond}))':s=48000:d=7`,
       "-c:a", "aac", "-ar", "48000", baseA,
     ]);
-    const mux = (name, voff, aoff) => {
-      const out = path.join(dir, `${name}.mp4`);
+    const mux = (filename, voff, aoff) => {
+      const out = path.join(dir, filename);
       const args = ["-loglevel", "error"];
       if (voff) args.push("-itsoffset", String(voff));
       args.push("-i", baseV);
@@ -578,30 +622,70 @@ test("lipsync_check aligns delayed streams, stays accurate at 60 fps, enforces n
       execFileSync("ffmpeg", args);
       return out;
     };
-    const syncClip = mux("sync", 0, 0);
-    const vLate = mux("vlate", 0.4, 0);
-    const aLate = mux("alate", 0, 0.4);
+    const syncClip = mux("sync.mp4", 0, 0);
+    const vLate = mux("vlate.mp4", 0.4, 0);
+    const aLate = mux("alate.mp4", 0, 0.4);
+    const tsVLate = mux("vlate.ts", 0.4, 0);
+    const tsALate = mux("alate.ts", 0, 0.4);
 
     const probe = `
-import importlib.util, json, math, pathlib, sys
+import array, importlib.util, json, math, os, pathlib, random, subprocess, sys
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("lipsync_check", ${JSON.stringify(script)})
 mod = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = mod
 spec.loader.exec_module(mod)
 
-# Pure correlation tests
-fps = 25.0
-n = 250
-def env_at(t):
-    return 1.0 + 0.8 * math.sin(2 * math.pi * 2.1 * t) + 0.6 * math.sin(2 * math.pi * 3.7 * t + 0.7) + 0.4 * math.sin(2 * math.pi * 1.3 * t + 1.9)
-audio = [math.exp(env_at(i / fps)) for i in range(n)]
-mouth_sync = [env_at(i / fps) for i in range(n)]
-mouth_late = [env_at((i - 3) / fps) for i in range(n)]
-mouth_early = [env_at((i + 4) / fps) for i in range(n)]
-mouth_occluded = [float("nan") if i % 3 != 0 else env_at(i / fps) for i in range(n)]
+def speech_like(n, fps, seed):
+    rng = random.Random(seed)
+    raw = [0.0] * n
+    t = 0.0
+    while t < n / fps:
+        dur = rng.uniform(0.12, 0.35)
+        gap = rng.uniform(0.05, 0.45)
+        amp = rng.uniform(0.4, 1.0)
+        for i in range(int(t * fps), min(n, int((t + dur) * fps))):
+            raw[i] = max(raw[i], amp * math.sin(math.pi * (i / fps - t) / dur))
+        t += dur + gap
+    return raw
 
-# S1 & S2: Real ffmpeg extract_streams + compute_audio_envelope on delayed clips at 25 and 60 fps.
+# Pure correlation tests on 20s speech-like signal (meets 15s confidence floor)
+fps = 25.0
+n = 500
+sig = speech_like(n, fps, 42)
+audio = [math.exp(3.0 * v) for v in sig]
+mouth_sync = list(sig)
+mouth_late = [0.0, 0.0, 0.0] + sig[:-3]      # +120ms late picture
+mouth_early = sig[4:] + [0.0, 0.0, 0.0, 0.0] # -160ms early picture
+mouth_occluded = [float("nan") if i % 3 != 0 else v for i, v in enumerate(sig)]
+
+# R2-S3: Short 8s window must NOT return confidence=ok; 20 unrelated 30s pairs must yield 0 false oks.
+short_res = mod.estimate_lag(sig[:200], audio[:200], fps=fps)
+false_oks = 0
+for s in range(20):
+    m_u = speech_like(750, fps, 100 + s * 2)
+    a_u = [math.exp(3.0 * v) for v in speech_like(750, fps, 101 + s * 2)]
+    r_u = mod.estimate_lag(m_u, a_u, fps=fps)
+    if r_u and r_u["confidence"] == "ok":
+        false_oks += 1
+
+# R2-S2: 40-second 60 fps synthetic PCM buffer catches integer hop truncation (16000 // 60 drifts ~50ms).
+fps60 = 60
+dur60 = 40
+n60 = fps60 * dur60
+sig60 = speech_like(n60, fps60, 77)
+pcm = array.array("h", [0] * (16000 * dur60))
+for idx in range(len(pcm)):
+    t = idx / 16000.0
+    fi = min(n60 - 1, int(t * fps60))
+    amp = 0.01 + 0.5 * sig60[fi]
+    pcm[idx] = int(round(30000 * amp * math.sin(2 * math.pi * 440 * t)))
+if sys.byteorder != "little":
+    pcm.byteswap()
+env60 = mod.compute_audio_envelope(pcm.tobytes(), fps60, n60)
+res60_long = mod.estimate_lag(sig60[:len(env60)], env60, fps=float(fps60), max_lag_sec=1.0)
+
+# S1 & R2-S1: Real ffmpeg single-process extract_streams on MP4 AND MPEG-TS (.ts) delayed clips.
 def probe_clip(clip_path, rate):
     w, h = 16, 9
     raw_v, raw_a = mod.extract_streams(pathlib.Path(clip_path), 0.0, 6.0, rate, None, w, h)
@@ -611,9 +695,11 @@ def probe_clip(clip_path, rate):
     aenv = mod.compute_audio_envelope(raw_a, rate, nf)
     return mod.estimate_lag(mouth[:len(aenv)], aenv, fps=float(rate), max_lag_sec=1.0)
 
-# M1: Non-macOS without --allow-mediapipe-network must refuse.
+# M1 & R2-S2/L1/L2: Non-macOS refusal (even with spoofed env), plus real macOS sandbox-exec verification.
 orig_platform = sys.platform
+orig_env = os.environ.get(mod.SANDBOX_ENV)
 sys.platform = "linux"
+os.environ[mod.SANDBOX_ENV] = "1"
 non_mac_blocked = False
 try:
     mod.ensure_network_sandbox(["x.mp4", "--times", "0"], False)
@@ -621,17 +707,49 @@ except RuntimeError:
     non_mac_blocked = True
 finally:
     sys.platform = orig_platform
+    if orig_env is None:
+        os.environ.pop(mod.SANDBOX_ENV, None)
+    else:
+        os.environ[mod.SANDBOX_ENV] = orig_env
+
+mac_sandbox_ok = None
+mac_spoof_blocked = None
+if sys.platform == "darwin":
+    # Spoofed SANDBOX_ENV outside sandbox must raise RuntimeError (cannot bypass macOS sandbox).
+    os.environ[mod.SANDBOX_ENV] = "1"
+    try:
+        mod.ensure_network_sandbox(["x.mp4", "--times", "0"], True)
+        mac_spoof_blocked = False
+    except RuntimeError:
+        mac_spoof_blocked = True
+    finally:
+        os.environ.pop(mod.SANDBOX_ENV, None)
+    # Real sandbox-exec using the script's own SANDBOX_EXEC + SANDBOX_PROFILE must block sockets.
+    out_sb = subprocess.check_output([
+        str(mod.SANDBOX_EXEC), "-p", mod.SANDBOX_PROFILE, sys.executable, "-I", "-B", "-c",
+        f"import importlib.util, sys; sys.dont_write_bytecode=True; "
+        f"s=importlib.util.spec_from_file_location('lc', {${JSON.stringify(script)}!r}); "
+        f"m=importlib.util.module_from_spec(s); sys.modules[s.name]=m; s.loader.exec_module(m); "
+        f"print('BLOCKED' if m.verify_network_blocked() else 'OPEN')"
+    ], text=True).strip()
+    mac_sandbox_ok = (out_sb == "BLOCKED") and (not mod.verify_network_blocked())
 
 print(json.dumps({
     "sync": mod.estimate_lag(mouth_sync, audio, fps=fps),
     "late": mod.estimate_lag(mouth_late, audio, fps=fps),
     "early": mod.estimate_lag(mouth_early, audio, fps=fps),
     "occluded": mod.estimate_lag(mouth_occluded, audio, fps=fps),
+    "short_conf": short_res["confidence"],
+    "false_oks": false_oks,
+    "res60_long": res60_long,
     "real_sync_25": probe_clip(${JSON.stringify(syncClip)}, 25),
-    "real_sync_60": probe_clip(${JSON.stringify(syncClip)}, 60),
     "real_vlate_25": probe_clip(${JSON.stringify(vLate)}, 25),
     "real_alate_25": probe_clip(${JSON.stringify(aLate)}, 25),
+    "ts_vlate_25": probe_clip(${JSON.stringify(tsVLate)}, 25),
+    "ts_alate_25": probe_clip(${JSON.stringify(tsALate)}, 25),
     "non_mac_blocked": non_mac_blocked,
+    "mac_sandbox_ok": mac_sandbox_ok,
+    "mac_spoof_blocked": mac_spoof_blocked,
 }))
 `;
     const out = JSON.parse(execFileSync("python3", ["-I", "-B", "-c", probe], { encoding: "utf8" }));
@@ -642,13 +760,24 @@ print(json.dumps({
     assert.equal(out.early.confidence, "ok");
     assert.ok(Math.abs(out.early.lag_ms + 160) <= 20, `expected ~-160ms, got ${out.early.lag_ms}`);
     assert.equal(out.occluded, null);
+    assert.equal(out.short_conf, "low", "8s window must be low confidence");
+    assert.equal(out.false_oks, 0, `expected 0 false oks on unrelated signals, got ${out.false_oks}`);
 
-    // S1 & S2 assertions on real ffmpeg-extracted streams:
-    assert.ok(Math.abs(out.real_sync_25.lag_ms) <= 40, `sync 25fps got ${out.real_sync_25.lag_ms}`);
-    assert.ok(Math.abs(out.real_sync_60.lag_ms) <= 40, `sync 60fps got ${out.real_sync_60.lag_ms}`);
-    assert.ok(Math.abs(out.real_vlate_25.lag_ms - 400) <= 45, `vlate 25fps got ${out.real_vlate_25.lag_ms}`);
-    assert.ok(Math.abs(out.real_alate_25.lag_ms + 400) <= 45, `alate 25fps got ${out.real_alate_25.lag_ms}`);
+    // R2-S2: 40-second 60 fps drift test (tight 15 ms bound catches integer hop truncation).
+    assert.equal(out.res60_long.confidence, "ok");
+    assert.ok(Math.abs(out.res60_long.lag_ms) <= 15, `60fps 40s drifted to ${out.res60_long.lag_ms} ms`);
+
+    // S1 & R2-S1 assertions on real MP4 and MPEG-TS (.ts) streams:
+    assert.ok(Math.abs(out.real_sync_25.lag_ms) <= 40, `sync mp4 got ${out.real_sync_25.lag_ms}`);
+    assert.ok(Math.abs(out.real_vlate_25.lag_ms - 400) <= 45, `vlate mp4 got ${out.real_vlate_25.lag_ms}`);
+    assert.ok(Math.abs(out.real_alate_25.lag_ms + 400) <= 45, `alate mp4 got ${out.real_alate_25.lag_ms}`);
+    assert.ok(Math.abs(out.ts_vlate_25.lag_ms - 400) <= 45, `vlate ts got ${out.ts_vlate_25.lag_ms}`);
+    assert.ok(Math.abs(out.ts_alate_25.lag_ms + 400) <= 45, `alate ts got ${out.ts_alate_25.lag_ms}`);
     assert.equal(out.non_mac_blocked, true, "non-macOS must refuse MediaPipe without --allow-mediapipe-network");
+    if (process.platform === "darwin") {
+      assert.equal(out.mac_sandbox_ok, true, "macOS sandbox-exec profile must block network sockets");
+      assert.equal(out.mac_spoof_blocked, true, "spoofed env var or --allow-mediapipe-network must not bypass macOS sandbox");
+    }
 
     // CLI guards reject URLs, malformed/zero crops, and negative times.
     const badUrl = spawnSync("python3", ["-I", "-B", script, "https://example.com/v.mp4", "--times", "0"], { encoding: "utf8" });

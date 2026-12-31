@@ -18,7 +18,28 @@ def parse_fps(raw):
         sys.exit(f"invalid --fps value: {raw}")
     if frac <= 0:
         sys.exit(f"--fps must be positive: {raw}")
-    return str(frac.numerator) if frac.denominator == 1 else f"{frac.numerator}/{frac.denominator}"
+    expr = str(frac.numerator) if frac.denominator == 1 else f"{frac.numerator}/{frac.denominator}"
+    return expr, frac
+
+
+def snap_pieces(ps, fps_frac):
+    """Snap picture and audio cut edges to the target integer frame grid so non-30 fps cuts stay in sync."""
+    snapped = []
+    for p in ps:
+        a0 = Fraction(str(p["a"]))
+        a1 = Fraction(str(p["b"]))
+        va0 = Fraction(str(p["va"]))
+        va1 = Fraction(str(p["vb"]))
+        af0 = round(a0 * fps_frac)
+        af1 = round(a1 * fps_frac)
+        vf0 = af0 - round((a0 - va0) * fps_frac)
+        vf1 = af1 - round((a1 - va1) * fps_frac)
+        if af1 <= af0 or vf1 <= vf0:
+            sys.exit(f"piece {p['n']} is shorter than one frame at {fps_frac} fps")
+        if af0 < 0 or vf0 < 0:
+            sys.exit(f"piece {p['n']} snaps before frame 0")
+        snapped.append({**p, "af0": af0, "af1": af1, "vf0": vf0, "vf1": vf1})
+    return snapped
 
 
 def pieces(plan_path):
@@ -60,20 +81,38 @@ def sheet(ps, src, folder):
 
 
 def cut(ps, src, out, fps=DEFAULT_FPS):
-    # Picture and voice are two separate chains. In a split edit a piece's picture (va/vb) and voice (a/b)
-    # differ by a few frames; joined piece by piece they would leave gaps and drift. Joined as two whole
-    # chains, the totals match and every cut lines up, as in ghost-editor's own assemble step.
-    fps_expr = parse_fps(fps)
-    v = [f"[0:v]fps={fps_expr},trim=start={p['va']:.4f}:end={p['vb']:.4f},setpts=PTS-STARTPTS[v{i}]" for i, p in enumerate(ps)]
-    a = [f"[0:a]atrim=start={p['a']:.4f}:end={p['b']:.4f},asetpts=PTS-STARTPTS[a{i}]" for i, p in enumerate(ps)]
-    n = len(ps)
+    # Picture and voice are two separate chains snapped to the same integer frame grid.
+    # Cumulative audio sample rounding keeps total audio and picture aligned within 1 sample
+    # across arbitrary piece counts and rational frame rates (such as 30000/1001 or 25 fps).
+    fps_expr, fps_frac = parse_fps(fps)
+    snapped = snap_pieces(ps, fps_frac)
+    sr = 48000
+    v = []
+    a = []
+    cum_a_frames = 0
+    for i, p in enumerate(snapped):
+        v.append(
+            f"[0:v]fps={fps_expr}:start_time=0,"
+            f"trim=start_frame={p['vf0']}:end_frame={p['vf1']},setpts=PTS-STARTPTS[v{i}]"
+        )
+        a_frames = p["af1"] - p["af0"]
+        next_cum = cum_a_frames + a_frames
+        piece_samples = round(next_cum * sr / fps_frac) - round(cum_a_frames * sr / fps_frac)
+        cum_a_frames = next_cum
+        s0 = round(p["af0"] * sr / fps_frac)
+        s1 = s0 + piece_samples
+        a.append(
+            f"[0:a]aresample={sr}:async=1:first_pts=0,"
+            f"atrim=start_sample={s0}:end_sample={s1},asetpts=PTS-STARTPTS[a{i}]"
+        )
+    n = len(snapped)
     graph = ";".join(v + a + ["".join(f"[v{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[v]",
                               "".join(f"[a{i}]" for i in range(n)) + f"concat=n={n}:v=0:a=1[a]"])
     ffmpeg(["-i", src, "-filter_complex", graph, "-map", "[v]", "-map", "[a]",
             "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "256k", "-ar", "48000", out])
-    total = sum(p["b"] - p["a"] for p in ps)
-    print(f"{len(ps)} pieces, {total:.1f} s -> {out}")
+            "-c:a", "aac", "-b:a", "256k", "-ar", str(sr), out])
+    total = float(cum_a_frames / fps_frac)
+    print(f"{n} pieces, {total:.1f} s -> {out}")
 
 
 if __name__ == "__main__":

@@ -23,8 +23,10 @@ import math
 import os
 from pathlib import Path
 import re
+import socket
 import subprocess
 import sys
+import tempfile
 
 DEFAULT_MODEL = Path.home() / ".agents/skills/ghost-editor/library/models/face_landmarker.task"
 CROP_RE = re.compile(r"^\d+:\d+:\d+:\d+$")
@@ -97,10 +99,31 @@ def estimate_lag(
             k_est += 0.5 * (a - c) / denom
 
     lag_ms = round(k_est * 1000.0 / fps)
-    confident = visibility >= 0.7 and peak >= 0.15 and not boundary_peak
+    duration_sec = n / fps
+    guard_bins = max(2, int(round(fps * 0.25)))
+    sidelobes = [corrs[idx] for idx in range(len(corrs)) if abs(idx - best_idx) > guard_bins]
+    if sidelobes:
+        bg_mean = sum(sidelobes) / len(sidelobes)
+        bg_var = sum((x - bg_mean) ** 2 for x in sidelobes) / len(sidelobes)
+        z_score = (peak - bg_mean) / (math.sqrt(bg_var) + 1e-9)
+        peak_margin = peak - max(sidelobes)
+    else:
+        z_score = 0.0
+        peak_margin = 0.0
+    confident = (
+        duration_sec >= 15.0
+        and visibility >= 0.7
+        and peak >= 0.25
+        and z_score >= 4.0
+        and peak_margin >= 0.10
+        and not boundary_peak
+    )
     return {
         "lag_ms": lag_ms,
         "peak_corr": round(peak, 3),
+        "peak_z": round(z_score, 2),
+        "peak_margin": round(peak_margin, 3),
+        "duration_sec": round(duration_sec, 2),
         "visibility": round(visibility, 2),
         "boundary_peak": boundary_peak,
         "confidence": "ok" if confident else "low",
@@ -116,64 +139,55 @@ def extract_streams(
     width: int = 640,
     height: int = 360,
 ) -> tuple[bytes, bytes]:
-    """Decode aligned RGB24 video frames and 16 kHz mono PCM audio from a local file.
+    """Decode aligned RGB24 video frames and 16 kHz mono PCM audio in ONE ffmpeg invocation.
 
-    Uses fps=N:start_time=0 and aresample=16000:async=1:first_pts=0 so streams with
-    delayed start timestamps stay aligned on the container timeline.
+    Reading both streams in a single process preserves relative container offsets across
+    MP4, MKV, and MPEG-TS (.ts) files while fps=N:start_time=0 and aresample async/first_pts=0
+    align delayed tracks onto the shared timeline.
     """
     resolved = str(video_path.resolve())
     vf = (f"crop={crop}," if crop else "") + f"fps={fps}:start_time=0,scale={width}:{height}"
-    raw_v = subprocess.check_output(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-nostdin",
-            "-protocol_whitelist",
-            "file",
-            "-ss",
-            str(start_sec),
-            "-t",
-            str(duration_sec),
-            "-i",
-            resolved,
-            "-vf",
-            vf,
-            "-an",
-            "-f",
-            "rawvideo",
-            "-pix_fmt",
-            "rgb24",
-            "-",
-        ]
-    )
-    raw_a = subprocess.check_output(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-nostdin",
-            "-protocol_whitelist",
-            "file",
-            "-ss",
-            str(start_sec),
-            "-t",
-            str(duration_sec),
-            "-i",
-            resolved,
-            "-af",
-            "aresample=16000:async=1:first_pts=0",
-            "-vn",
-            "-ac",
-            "1",
-            "-ar",
-            "16000",
-            "-f",
-            "s16le",
-            "-",
-        ]
-    )
-    return raw_v, raw_a
+    with tempfile.TemporaryDirectory(prefix="lipsync-extract-") as tmpdir:
+        v_out = Path(tmpdir) / "v.raw"
+        a_out = Path(tmpdir) / "a.raw"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-nostdin",
+                "-protocol_whitelist",
+                "file",
+                "-ss",
+                str(start_sec),
+                "-t",
+                str(duration_sec),
+                "-i",
+                resolved,
+                "-map",
+                "0:v:0",
+                "-vf",
+                vf,
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "rgb24",
+                str(v_out),
+                "-map",
+                "0:a:0",
+                "-af",
+                "aresample=16000:async=1:first_pts=0",
+                "-ac",
+                "1",
+                "-ar",
+                "16000",
+                "-f",
+                "s16le",
+                str(a_out),
+            ],
+            check=True,
+        )
+        return v_out.read_bytes(), a_out.read_bytes()
 
 
 def compute_audio_envelope(raw_a: bytes, fps: int, frame_count: int) -> list[float]:
@@ -248,15 +262,38 @@ def measure_window(
     return estimate_lag(mouth_open, audio_env, fps=float(fps), max_lag_sec=max_lag_sec)
 
 
+def verify_network_blocked() -> bool:
+    """Return True if the OS kernel blocks network socket creation/binding (no packet is sent)."""
+    sock = None
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.bind(("127.0.0.1", 0))
+        return False
+    except PermissionError:
+        return True
+    finally:
+        if sock is not None:
+            sock.close()
+
+
 def ensure_network_sandbox(argv: list[str], allow_mediapipe_network: bool) -> int | None:
-    """Block outbound network inside MediaPipe via macOS sandbox-exec unless already sandboxed."""
-    if os.environ.get(SANDBOX_ENV) == "1" or allow_mediapipe_network:
+    """Block outbound network inside MediaPipe via macOS sandbox-exec.
+
+    Always enforces the sandbox on macOS (ignoring --allow-mediapipe-network) and verifies
+    with the kernel that network calls are actually denied so an inherited environment
+    variable cannot bypass protection.
+    """
+    if verify_network_blocked():
         return None
     if sys.platform == "darwin" and SANDBOX_EXEC.is_file():
+        if os.environ.get(SANDBOX_ENV) == "1":
+            raise RuntimeError("macOS network sandbox did not block network access; refusing to run MediaPipe.")
         env = {**os.environ, SANDBOX_ENV: "1"}
         script_path = str(Path(__file__).resolve())
         cmd = [str(SANDBOX_EXEC), "-p", SANDBOX_PROFILE, sys.executable, "-I", "-B", script_path, *argv]
         return subprocess.run(cmd, env=env).returncode
+    if allow_mediapipe_network:
+        return None
     raise RuntimeError(
         "MediaPipe may send usage telemetry to Google and no macOS network sandbox is available here. "
         "Run offline/firewalled and pass --allow-mediapipe-network if you accept that, or step frames manually."

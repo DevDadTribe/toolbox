@@ -100,9 +100,11 @@ second-pass recut:
    **Coordinate order warning:** `--crop` takes `W:H:X:Y` (ffmpeg order: width, height, x, y),
    whereas `mouth` in `review.json` below takes `[X, Y, W, H]`.
 
-   Confirm each time window contains only that speaker, and sanity-check on a known-good clip plus
-   a deliberately shifted copy. A flat peak, low visibility, occlusion, or overlapping speech cannot
-   prove sync; step frames manually and leave unresolved anchors empty rather than entering `0`.
+   Confirm each time window contains only that speaker, use windows of at least 15 seconds (30 s
+   recommended), and sanity-check on a known-good clip plus a deliberately shifted copy. A flat
+   peak, short window, low visibility, occlusion, or overlapping speech returns `confidence=low`
+   and cannot prove sync; step frames manually and leave unresolved anchors empty rather than
+   entering `0`.
 5. **Repair only the camera that is off:**
    - **Constant offset:** shift ONLY that camera stream (`-itsoffset` or trim/pad on that single
      video feed). Never shift the entire audio mix to fix one guest.

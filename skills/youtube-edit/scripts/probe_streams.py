@@ -299,6 +299,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     items: list[dict] = []
+    errors: list[dict[str, str]] = []
     for raw in args.files:
         if "://" in raw:
             print(f"Error: network URLs are not allowed; pass a local file path: {raw}", file=sys.stderr)
@@ -306,11 +307,10 @@ def main(argv: list[str] | None = None) -> int:
         try:
             items.append(probe_file(Path(raw).expanduser(), args.scan_frames))
         except (ValueError, OSError, subprocess.CalledProcessError) as err:
-            print(f"Error probing {raw}: {err}", file=sys.stderr)
-            return 2
+            errors.append({"file": raw, "error": str(err)})
 
-    warnings = analyze_inventory(items)
-    payload = {"sources": items, "warnings": warnings}
+    warnings = analyze_inventory(items) if items else []
+    payload = {"sources": items, "warnings": warnings, "errors": errors}
     if args.as_json:
         print(json.dumps(payload, indent=2))
     else:
@@ -334,8 +334,13 @@ def main(argv: list[str] | None = None) -> int:
             print("\nWarnings:")
             for w in warnings:
                 print(f"- {w}")
-        else:
+        elif items and not errors:
             print("\nOK: all inventoried feeds share matching rates and zero-based starts.")
+
+    if errors:
+        for err_row in errors:
+            print(f"Error probing {err_row['file']}: {err_row['error']}", file=sys.stderr)
+        return 2
 
     if args.strict and warnings:
         return 1
