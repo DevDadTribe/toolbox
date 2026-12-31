@@ -241,8 +241,9 @@ What the gate blocks by default:
 - Plan-only reviews masquerading as code reviews, or rows marked `pending`, `skipped`, or unscored.
 - Fake reviewer lines hidden inside Markdown code fences or HTML comments.
 - Self-approval through the out-of-usage fallback (only valid when two or more families wrote
-  commits, refuses the family that finished the work, requires real outage wording dated within 7
-  days for every non-author family, and still requires a passing scored row).
+  commits, refuses the family that finished the work, requires an approved outage phrase such as
+  `quota reached`, `out of usage`, `no active subscription`, or `offline` dated within 7 days for
+  every non-author family, and still requires a passing scored row).
 
 **Know the trust boundary.** Because the PR author writes both the commit trailers and the PR
 description, this gate checks an explicit attestation rather than proving that an external reviewer

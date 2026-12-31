@@ -3,11 +3,11 @@
 
 Safe by default: runs in --plan (read-only) mode unless --apply or --verify is passed.
 Before writing any file:
-  - validates the rule file and every target file up front (no partial runs)
+  - validates the rule file, every target file, and write permissions up front
   - resolves symlinks so linked rule files stay linked and update the real target
   - refuses unclosed code fences, duplicate sections, or overwriting an existing backup
   - preserves raw line endings and proves byte-for-byte that everything outside the section
-    stayed identical before finalizing
+    stayed identical before finalizing, rolling back earlier files if any write fails
 """
 
 from __future__ import annotations
@@ -32,24 +32,22 @@ DEFAULT_TARGETS = [
     "~/.grok/AGENTS.md",
 ]
 
-# Matches CommonMark fenced code openings even when indented or inside a list/blockquote item.
+QUOTE_PREFIX_RE = re.compile(r"^(?: {0,3}>[ \t]?)*")
+LIST_MARKER_RE = re.compile(r"^([ \t]{0,3})(?:[-+*]|\d{1,9}[.)])([ \t]+|$)")
 # Backtick info strings cannot contain another backtick, so inline triple-backtick spans like
-# ```code``` on one line are never misread as opening a fenced block.
-FENCE_OPEN_BT_RE = re.compile(
-    r"^[ \t]*(?:>[ \t]*)*(?:(?:[-+*]|\d+[.)])[ \t]+)?[ \t]*(`{3,})([^`]*)$"
-)
-FENCE_OPEN_TILDE_RE = re.compile(
-    r"^[ \t]*(?:>[ \t]*)*(?:(?:[-+*]|\d+[.)])[ \t]+)?[ \t]*(~{3,})(.*)$"
-)
-FENCE_CLOSE_RE = re.compile(r"^[ \t]*(?:>[ \t]*)*(`{3,}|~{3,})[ \t]*$")
-ATX_H1_H2_RE = re.compile(r"^(#{1,2})[ \t]+(.+?)[ \t]*#*[ \t]*$")
-SETEXT_UNDERLINE_RE = re.compile(r"^[ \t]{0,3}(=+|-+)[ \t]*$")
+# ```code``` on one line are never misread as opening a fenced code block.
+FENCE_BT_BODY_RE = re.compile(r"^(`{3,})([^`]*)$")
+FENCE_TILDE_BODY_RE = re.compile(r"^(~{3,})(.*)$")
+FENCE_CLOSE_BODY_RE = re.compile(r"^(`{3,}|~{3,})[ \t]*$")
+ATX_H1_H2_RE = re.compile(r"^ {0,3}(#{1,2})(?:[ \t]+(.*?)[ \t]*#*[ \t]*|[ \t]*)$")
+SETEXT_UNDERLINE_RE = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
+THEMATIC_BREAK_RE = re.compile(r"^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$")
 
 
 @dataclass
 class Heading:
     line_idx: int
-    end_line_idx: int  # exclusive (2 lines for Setext, 1 line for ATX)
+    end_line_idx: int  # exclusive
     level: int
     title_line: str
 
@@ -59,6 +57,16 @@ class SectionSpan:
     start_byte: int
     end_byte: int
     heading_line: str
+
+
+@dataclass
+class FenceState:
+    char: str
+    length: int
+    start_line: int  # 1-based
+    quote_depth: int
+    min_indent: int  # container baseline column (0 for top-level/quote, content col for list)
+    in_list: bool
 
 
 def fingerprint(text: str) -> str:
@@ -80,10 +88,30 @@ def convert_eol(text: str, eol: bytes) -> bytes:
     return lf.encode("utf-8")
 
 
+def split_quote_prefix(line: str) -> tuple[int, str]:
+    match = QUOTE_PREFIX_RE.match(line)
+    prefix = match.group(0) if match else ""
+    return prefix.count(">"), line[len(prefix) :]
+
+
+def leading_spaces(text: str) -> int:
+    cols = 0
+    for ch in text:
+        if ch == " ":
+            cols += 1
+        elif ch == "\t":
+            cols += 4 - (cols % 4)
+        else:
+            break
+    return cols
+
+
 def parse_top_headings(raw_bytes: bytes) -> tuple[list[bytes], list[int], list[Heading]]:
     """Split raw bytes into lines with byte offsets and extract all H1/H2 headings outside fences.
 
-    Raises ValueError if the file is not valid UTF-8 or contains an unclosed fenced code block.
+    Container-aware fence tracking refuses unclosed fences (including fences inside lists or
+    blockquotes whose container ended before the fence closed) and prevents indented inner fences
+    from prematurely closing outer fences.
     """
     try:
         raw_bytes.decode("utf-8")
@@ -100,7 +128,10 @@ def parse_top_headings(raw_bytes: bytes) -> tuple[list[bytes], list[int], list[H
 
     text_lines = [line.decode("utf-8").rstrip("\r\n") for line in raw_lines]
     headings: list[Heading] = []
-    fence: tuple[str, int, int] | None = None  # (char, length, start_line_1based)
+    fence: FenceState | None = None
+    para_start_idx: int | None = None
+    in_list_item = False
+    list_content_col = 0
 
     idx = 0
     # Skip leading YAML frontmatter so its closing `---` is never misread as a Setext heading.
@@ -112,29 +143,114 @@ def parse_top_headings(raw_bytes: bytes) -> tuple[list[bytes], list[int], list[H
 
     while idx < len(text_lines):
         line = text_lines[idx]
+        q_depth, rest = split_quote_prefix(line)
+        indent = leading_spaces(rest)
+        trimmed = rest.lstrip(" \t")
+
         if fence is not None:
-            close = FENCE_CLOSE_RE.match(line)
-            if close:
-                marker = close.group(1)
-                if marker[0] == fence[0] and len(marker) >= fence[1]:
-                    fence = None
+            # If the blockquote container dropped away, the fence was never closed inside it.
+            if q_depth < fence.quote_depth:
+                raise ValueError(f"unclosed code fence starting on line {fence.start_line}")
+
+            if trimmed:
+                # If a list-contained fence sees a non-blank line outside its list indentation,
+                # the list container ended without closing the fence.
+                if fence.in_list and indent < fence.min_indent:
+                    raise ValueError(f"unclosed code fence starting on line {fence.start_line}")
+
+                # A closing fence must sit in the same container and within 0..3 spaces of the
+                # container's baseline indent so an indented inner code block cannot close it.
+                if q_depth == fence.quote_depth and indent <= fence.min_indent + 3:
+                    close = FENCE_CLOSE_BODY_RE.match(trimmed)
+                    if close:
+                        marker = close.group(1)
+                        if marker[0] == fence.char and len(marker) >= fence.length:
+                            fence = None
             idx += 1
             continue
 
-        open_bt = FENCE_OPEN_BT_RE.match(line)
-        if open_bt:
-            marker = open_bt.group(1)
-            fence = (marker[0], len(marker), idx + 1)
+        # Blank line ends any open paragraph or list item continuation.
+        if not line.strip():
+            para_start_idx = None
+            in_list_item = False
+            list_content_col = 0
             idx += 1
             continue
 
-        open_tilde = FENCE_OPEN_TILDE_RE.match(line)
-        if open_tilde:
-            marker = open_tilde.group(1)
-            fence = (marker[0], len(marker), idx + 1)
+        # Check for a fenced code block opening (top-level, inside a blockquote, or on a list item).
+        check_rest = rest
+        opened_in_list = in_list_item
+        base_col = list_content_col if in_list_item else 0
+
+        list_match = LIST_MARKER_RE.match(rest)
+        if list_match:
+            after_marker = rest[list_match.end() :]
+            marker_col = leading_spaces(rest[: list_match.end()])
+            # Check if a fence opens directly on the list item line (e.g. `- ```bash`).
+            after_indent = leading_spaces(after_marker)
+            after_trimmed = after_marker.lstrip(" \t")
+            if after_indent <= 3:
+                bt_open = FENCE_BT_BODY_RE.match(after_trimmed)
+                tl_open = FENCE_TILDE_BODY_RE.match(after_trimmed)
+                marker_hit = bt_open.group(1) if bt_open else (tl_open.group(1) if tl_open else None)
+                if marker_hit:
+                    fence = FenceState(
+                        char=marker_hit[0],
+                        length=len(marker_hit),
+                        start_line=idx + 1,
+                        quote_depth=q_depth,
+                        min_indent=marker_col,
+                        in_list=True,
+                    )
+                    para_start_idx = None
+                    in_list_item = True
+                    list_content_col = marker_col
+                    idx += 1
+                    continue
+            # Otherwise enter list item state (list items cannot start a top-level Setext heading).
+            para_start_idx = None
+            in_list_item = True
+            list_content_col = marker_col
             idx += 1
             continue
 
+        # Update list continuation state when a non-list line has less indent than the list content.
+        if in_list_item and (q_depth > 0 or indent < list_content_col):
+            # Lazy continuation of a list item keeps in_list_item unless it starts a block construct.
+            if (
+                q_depth > 0
+                or ATX_H1_H2_RE.match(line)
+                or THEMATIC_BREAK_RE.match(line)
+                or (indent <= 3 and (FENCE_BT_BODY_RE.match(trimmed) or FENCE_TILDE_BODY_RE.match(trimmed)))
+            ):
+                in_list_item = False
+                list_content_col = 0
+
+        # Check for fence opening at current container baseline (0..3 spaces inside container).
+        if indent <= base_col + 3:
+            bt_open = FENCE_BT_BODY_RE.match(trimmed)
+            tl_open = FENCE_TILDE_BODY_RE.match(trimmed)
+            marker_hit = bt_open.group(1) if bt_open else (tl_open.group(1) if tl_open else None)
+            if marker_hit:
+                fence = FenceState(
+                    char=marker_hit[0],
+                    length=len(marker_hit),
+                    start_line=idx + 1,
+                    quote_depth=q_depth,
+                    min_indent=base_col,
+                    in_list=opened_in_list,
+                )
+                para_start_idx = None
+                idx += 1
+                continue
+
+        # Inside a blockquote: never a top-level heading.
+        if q_depth > 0:
+            para_start_idx = None
+            idx += 1
+            continue
+
+        # ATX H1 or H2 heading (0..3 leading spaces, allows empty `#` / `##`).
         atx = ATX_H1_H2_RE.match(line)
         if atx:
             headings.append(
@@ -142,36 +258,52 @@ def parse_top_headings(raw_bytes: bytes) -> tuple[list[bytes], list[int], list[H
                     line_idx=idx,
                     end_line_idx=idx + 1,
                     level=len(atx.group(1)),
-                    title_line=line,
+                    title_line=line.lstrip(" "),
                 )
             )
+            para_start_idx = None
+            in_list_item = False
+            list_content_col = 0
             idx += 1
             continue
 
-        # Setext H1 (===) or H2 (---) heading: non-blank paragraph line followed by underline.
-        if (
-            line.strip()
-            and not re.match(r"^[ \t]{0,3}(?:>|[-+*][ \t]+|\d+[.)][ \t]+|#)", line)
-            and idx + 1 < len(text_lines)
-        ):
-            underline = SETEXT_UNDERLINE_RE.match(text_lines[idx + 1])
+        # Setext H1 (===) or H2 (---) underline for an open top-level paragraph (never a list item).
+        if para_start_idx is not None and not in_list_item:
+            underline = SETEXT_UNDERLINE_RE.match(line)
             if underline:
                 level = 1 if underline.group(1).startswith("=") else 2
                 headings.append(
                     Heading(
-                        line_idx=idx,
-                        end_line_idx=idx + 2,
+                        line_idx=para_start_idx,
+                        end_line_idx=idx + 1,
                         level=level,
-                        title_line=line.strip(),
+                        title_line=text_lines[para_start_idx].strip(),
                     )
                 )
-                idx += 2
+                para_start_idx = None
+                idx += 1
                 continue
 
+        # Thematic break (`---`, `***`, `___`) ends any paragraph/list item.
+        if THEMATIC_BREAK_RE.match(line):
+            para_start_idx = None
+            in_list_item = False
+            list_content_col = 0
+            idx += 1
+            continue
+
+        # Indented code block (4+ spaces outside a paragraph/list) does not start a paragraph.
+        if para_start_idx is None and not in_list_item and indent >= 4:
+            idx += 1
+            continue
+
+        # Regular paragraph line (only when not inside a list item).
+        if not in_list_item and para_start_idx is None:
+            para_start_idx = idx
         idx += 1
 
     if fence is not None:
-        raise ValueError(f"unclosed code fence starting on line {fence[2]}")
+        raise ValueError(f"unclosed code fence starting on line {fence.start_line}")
 
     return raw_lines, offsets, headings
 
@@ -186,7 +318,7 @@ def find_section_spans(raw_bytes: bytes, heading_prefix: str) -> tuple[list[Sect
         matches_atx = heading.level == 2 and heading.title_line.startswith(heading_prefix)
         matches_setext = (
             heading.level == 2
-            and heading.end_line_idx - heading.line_idx == 2
+            and heading.end_line_idx - heading.line_idx >= 2
             and heading.title_line.startswith(prefix_title)
         )
         if not (matches_atx or matches_setext):
@@ -232,6 +364,39 @@ def split_trailing_blank_lines(section_bytes: bytes) -> tuple[bytes, bytes]:
     return b"".join(lines[:cut]), b"".join(lines[cut:])
 
 
+def check_removed_section_independent(existing_body: bytes) -> None:
+    """Independent safety check: refuse if the removed section contains an extra top-level heading."""
+    _, _, sub_headings = parse_top_headings(existing_body)
+    if len(sub_headings) > 1:
+        raise ValueError(
+            f"refusing replacement: removed span contains an extra heading ({sub_headings[1].title_line!r})"
+        )
+    # Also scan raw lines outside simple balanced top-level fences as a second independent guard
+    # against any missed heading boundary.
+    lines = existing_body.decode("utf-8").splitlines()
+    in_simple_fence: tuple[str, int] | None = None
+    for idx, line in enumerate(lines[1:], start=2):
+        indent = leading_spaces(line)
+        stripped = line.lstrip(" \t")
+        if in_simple_fence is not None:
+            if indent <= 3:
+                close = FENCE_CLOSE_BODY_RE.match(stripped)
+                if close and close.group(1)[0] == in_simple_fence[0] and len(close.group(1)) >= in_simple_fence[1]:
+                    in_simple_fence = None
+            continue
+        if indent <= 3:
+            bt = FENCE_BT_BODY_RE.match(stripped)
+            tl = FENCE_TILDE_BODY_RE.match(stripped)
+            if bt or tl:
+                mark = bt.group(1) if bt else tl.group(1)
+                in_simple_fence = (mark[0], len(mark))
+                continue
+            if ATX_H1_H2_RE.match(line):
+                raise ValueError(
+                    f"refusing replacement: removed span contains a heading-like line on section line {idx}: {line.strip()!r}"
+                )
+
+
 def plan_target(
     original_bytes: bytes,
     rule_text: str,
@@ -262,7 +427,6 @@ def plan_target(
                 "expected_other_headings": len(orig_headings),
                 "was_appended": False,
             }
-        # Preserve original bytes exactly; append only separator + rule.
         if not original_bytes:
             sep = b""
         elif original_bytes.endswith(eol + eol):
@@ -299,13 +463,9 @@ def plan_target(
     after_slice = original_bytes[span.end_byte :]
 
     existing_body, trailing_blanks = split_trailing_blank_lines(section_full)
-    # Keep exact trailing blank lines between this section and the following section.
-    # If there is a following section and no blank line separated them, keep exact original bytes (empty trailing_blanks)
-    # unless the existing body lacked a final newline.
-    replacement_chunk = rule_bytes + trailing_blanks
-    if after_slice and not trailing_blanks and not existing_body.endswith((b"\n", b"\r\n")):
-        replacement_chunk = rule_bytes
+    check_removed_section_independent(existing_body)
 
+    replacement_chunk = rule_bytes + trailing_blanks
     updated_bytes = before_slice + replacement_chunk + after_slice
     existing_text = existing_body.decode("utf-8").replace("\r\n", "\n")
     existing_fp = fingerprint(existing_text)
@@ -372,7 +532,6 @@ def verify_byte_exact_outside(
     span = spans[0]
     if span.start_byte < len(before_slice) or span.end_byte != middle_end:
         return False
-    # For appended sections, only separator newlines may sit between before_slice and span.start_byte.
     between = updated_bytes[len(before_slice) : span.start_byte]
     if between.strip(b"\r\n") != b"":
         return False
@@ -527,7 +686,7 @@ def main(argv: list[str] | None = None) -> int:
                     row["status"] = "drift"
     else:
         assert rule_text is not None and rule_fp is not None
-        # Phase 1: pre-flight every target before writing anything so one bad file never causes a partial update.
+        # Phase 1: pre-flight every target (parsing, backup collision, directory writability) before writing anything.
         staged: list[tuple[Path, Path, bytes | None, dict[str, object] | None, str | None]] = []
         preflight_failed = False
 
@@ -544,6 +703,10 @@ def main(argv: list[str] | None = None) -> int:
                 continue
 
             if args.apply and plan["updated_bytes"] is not None:
+                if not os.access(real.parent, os.W_OK | os.X_OK):
+                    staged.append((display, real, original_bytes, plan, f"error: directory is not writable: {real.parent}"))
+                    preflight_failed = True
+                    continue
                 backup_path = real.with_name(real.name + stamp)
                 if backup_path.exists():
                     staged.append((display, real, original_bytes, plan, f"error: backup already exists: {backup_path}"))
@@ -566,7 +729,10 @@ def main(argv: list[str] | None = None) -> int:
         if preflight_failed:
             exit_code = 1
 
-        # Phase 2: emit plan or apply writes (only if all preflight checks passed).
+        # Phase 2: emit plan or apply writes with rollback if any write fails mid-batch.
+        applied_history: list[tuple[Path, Path]] = []
+        batch_failed = False
+
         for display, real, original_bytes, plan, err_msg in staged:
             if err_msg is not None:
                 results.append({"path": str(display), "real_path": str(real), "status": err_msg, "before": "", "after": ""})
@@ -576,10 +742,10 @@ def main(argv: list[str] | None = None) -> int:
                 continue
 
             updated_bytes = plan["updated_bytes"]
-            if args.plan or preflight_failed or updated_bytes is None:
+            if args.plan or preflight_failed or batch_failed or updated_bytes is None:
                 status = str(plan["status"])
-                if args.apply and preflight_failed and updated_bytes is not None:
-                    status = "aborted (preflight)"
+                if args.apply and (preflight_failed or batch_failed) and updated_bytes is not None:
+                    status = "aborted (preflight)" if preflight_failed else "aborted (rolled back)"
                 results.append(
                     {
                         "path": str(display),
@@ -607,8 +773,20 @@ def main(argv: list[str] | None = None) -> int:
                     rule_fp,
                 ):
                     shutil.copy2(backup_path, real)
+                    backup_path.unlink(missing_ok=True)
                     raise RuntimeError("post-write byte-exact verification failed; restored backup")
+                applied_history.append((real, backup_path))
             except Exception as err:
+                # Roll back any earlier files modified in this run so no partial sync survives.
+                for prev_real, prev_backup in reversed(applied_history):
+                    try:
+                        shutil.copy2(prev_backup, prev_real)
+                        prev_backup.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                for prev_row in results:
+                    if prev_row["status"] in ("updated", "appended"):
+                        prev_row["status"] = "rolled-back"
                 results.append(
                     {
                         "path": str(display),
@@ -616,10 +794,10 @@ def main(argv: list[str] | None = None) -> int:
                         "status": f"error: {err}",
                         "before": str(plan["before_fp"]),
                         "after": str(plan["before_fp"]),
-                        "backup": str(backup_path),
                     }
                 )
                 exit_code = 1
+                batch_failed = True
                 continue
 
             results.append(
