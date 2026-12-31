@@ -41,6 +41,7 @@ Coding agents save the skill files. Chat apps get the skill as instructions for 
 | `grilling` | Interviews you before the agent builds anything. Maps the work as a decision tree, asks numbered questions with a recommended answer each, and stops when nothing is left to guess. | starts on its own before big work |
 | `grill` | Run a grilling interview on any topic, code or not. | `/toolbox:grill should we split this service?` |
 | `council` | Three reviews of one plan or change from three different model families, each with a score out of 10, with a limit on review rounds. | `council on this plan` |
+| `cross-model-review` | Dynamic independent code reviews: pick a reviewer from a different model family than the builder, sync one rule across agent start-up files and machines over SSH, configure T3 Code, and enforce it with a PR gate. | `set up cross-model reviews` |
 | `code-smells` | Twelve named warning signs from Fowler's Refactoring, each with its fix. A shared word list for code review. | `check this diff for code smells` |
 | `state-machine-audit` | Finds the hidden states in a screen (loading flags, null-as-state, flashes, dismissed notices) and turns each into a named state with one designed screen. | `audit the states on this screen` |
 | `old-pr-verdict` | Says KEEP, REWORK or CLOSE for an old pull request before anyone spends time rebasing it. | `is this PR still needed?` |

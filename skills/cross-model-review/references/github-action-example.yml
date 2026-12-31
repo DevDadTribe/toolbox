@@ -1,0 +1,59 @@
+# Example GitHub Actions workflow for the cross-model review gate.
+# Copy into .github/workflows/cross-model-review.yml and pin actions to full commit SHAs.
+#
+# Important: always check out the script and family config from the trusted base branch
+# (refs/heads/main), never from the pull request head, so a PR cannot loosen its own gate.
+
+name: Cross-model review gate
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  cross-family:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out trusted gate and family config from main
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/check-review-family.mjs
+            .github/review-families.json
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - name: Check commit authors against PR reviewers
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          PR_META="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}")"
+          PR_BODY="$(jq -r '.body // ""' <<< "${PR_META}")"
+          EXPECTED_COMMITS="$(jq -r '.commits' <<< "${PR_META}")"
+          COMMITS_NDJSON="$(
+            gh api "repos/${REPO}/pulls/${PR_NUMBER}/commits" --paginate \
+              --jq '.[] | {message: .commit.message, parents: (.parents | length)} | @json'
+          )"
+          export PR_BODY
+          node scripts/check-review-family.mjs \
+            --config .github/review-families.json \
+            --head-sha "${HEAD_SHA}" \
+            --expected-commits "${EXPECTED_COMMITS}" <<< "${COMMITS_NDJSON}"
