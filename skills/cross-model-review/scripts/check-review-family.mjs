@@ -33,7 +33,7 @@ const SECURITY_LINE_PREFIX = /^ {0,3}(?:[*_+-][ \t]*)*security[ \t]+review[ \t*_
 // Strict documented format: <reviewer>, on <40-char-sha> — <N> finding(s), PASS
 const SECURITY_LINE_STRUCT = /^(.+?)(?:,)?[ \t]+on[ \t]+([0-9a-f]{40})(?:[ \t]*(?:\u2014|\u2013|--|-)[ \t]*|[ \t]+)(\d+)[ \t]+findings?(?:[ \t]*[,;][ \t]*|[ \t]+)(.+)$/i;
 const EXACT_PASS_OUTCOME = /^PASS\.?$/i;
-const FAIL_SIGNAL = /\b(?:fail(?:s|ed|ing)?|not[ \t]+pass(?:ing)?|did[ \t]+not[ \t]+pass|no[ \t]+pass|reject(?:ed)?|changes[ \t]+requested|blocked|withheld)\b/i;
+const FAIL_SIGNAL = /\b(?:fail(?:s|ed|ing)?|not[ \t]+pass(?:ing)?|did[ \t]+not[ \t]+pass|no[ \t]+pass|cannot[ \t]+pass|reject(?:ed)?|changes[ \t]+requested|blocked|withheld)\b|\b[1-9]\d*[ \t]+must-fix\b/i;
 const OUT_OF_USAGE_PREFIX = /^ {0,3}(?:[*_+`-][ \t]*)*outside[ \t]+reviewers[ \t]+out[ \t]+of[ \t]+usage[ \t*_`]*:[ \t]*(.+)$/i;
 const NOT_COMPLETED = /\b(?:pending|tbd|todo|skipped|unreachable|not[ \t]+run|did[ \t]+not[ \t]+run|no[ \t]+score|cancel+ed|timed[ \t]+out|waiting|fail(?:s|ed)?|blocked|unavailable|none|not[ \t]+reviewed|no[ \t]+review)\b/i;
 const SCORE_HEADER = /^(?:first|final|score|start|now|round[ \t]*\d+|r\d+)\b/i;
@@ -262,10 +262,12 @@ function extractSecurityLineReviewers(visibleBody, compiled, headSha) {
     const struct = clean.match(SECURITY_LINE_STRUCT);
     if (!struct) {
       const mentionsHead = headLower && (clean.toLowerCase().includes(headLower) || clean.toLowerCase().includes(headShort));
+      // Only allow the narrow single-count form `... on <sha> — 0 [word] findings, PASS[.]`
+      // so multi-count lines like `0 security findings, 2 must-fix findings open, PASS` still fail.
       const isClearZeroPass =
-        /\b0\b[^,\n]*\bfindings?\b/i.test(clean) &&
-        /\bpass(?:ed)?\.?$/i.test(clean) &&
-        !FAIL_SIGNAL.test(clean);
+        /(?:^|[ \t])(?:on[ \t]+[0-9a-f]{7,40}[ \t]*(?:\u2014|\u2013|--|-)[ \t]*)0[ \t]+(?:[a-z-]+[ \t]+)?findings?[ \t]*,[ \t]*pass\.?$/i.test(
+          clean,
+        ) && !FAIL_SIGNAL.test(clean);
       if (!isClearZeroPass && ((headLower && mentionsHead) || (!headLower && FAIL_SIGNAL.test(clean)))) {
         hasFailedHeadVerdict = true;
       }
@@ -339,15 +341,27 @@ function extractSectionTables(visibleBody, headingPattern, compiled, minScore) {
     }
 
     const sectionIsPlan = isPlanOnly(lines[start]);
+    let subsectionIsPlan = false;
     let inTable = false;
     let sawValidHeader = false;
     let modelCol = -1;
     let scoreCols = [];
+    let statusCols = [];
     let finalScoreCol = -1;
 
     for (let i = start + 1; i < end; i += 1) {
       if (lines[i].length > MAX_LINE_LEN) continue;
       const trimmed = lines[i].trim();
+      if (/^#{1,6}[ \t]+/.test(trimmed)) {
+        subsectionIsPlan = isPlanOnly(trimmed);
+        inTable = false;
+        sawValidHeader = false;
+        modelCol = -1;
+        scoreCols = [];
+        statusCols = [];
+        finalScoreCol = -1;
+        continue;
+      }
       if (!trimmed.startsWith("|")) {
         if (trimmed.includes("|")) {
           tableProblems.push("review score table line contains '|' without a leading '|'");
@@ -356,6 +370,7 @@ function extractSectionTables(visibleBody, headingPattern, compiled, minScore) {
         sawValidHeader = false;
         modelCol = -1;
         scoreCols = [];
+        statusCols = [];
         finalScoreCol = -1;
         continue;
       }
@@ -371,6 +386,9 @@ function extractSectionTables(visibleBody, headingPattern, compiled, minScore) {
         if (/^(?:reviewer|member|who|name|model)$/i.test(cells[0] || "")) {
           modelCol = cells.findIndex((cell, idx) => idx > 0 && /^model$/i.test(cell));
           scoreCols = cells.map((cell, idx) => (SCORE_HEADER.test(cell) ? idx : -1)).filter((idx) => idx > 0);
+          statusCols = cells
+            .map((cell, idx) => (/^(?:verdict|status|outcome|result)\b/i.test(cell) ? idx : -1))
+            .filter((idx) => idx > 0);
           const explicitFinal = cells.findIndex((cell, idx) => idx > 0 && /^final\b/i.test(cell));
           finalScoreCol = explicitFinal > 0 ? explicitFinal : scoreCols.length ? scoreCols[scoreCols.length - 1] : -1;
           if (finalScoreCol > 0) {
@@ -389,6 +407,7 @@ function extractSectionTables(visibleBody, headingPattern, compiled, minScore) {
       const namedRaw = [cells[0], modelCol > 0 ? cells[modelCol] : ""].filter(Boolean).join(" ");
       const rowIsPlan =
         sectionIsPlan ||
+        subsectionIsPlan ||
         isPlanOnly(namedRaw) ||
         cells.slice(1).some((cell) => PLAN_CELL.test(cell) || PLAN_ONLY_EXPLICIT.test(cell));
       const harnessWords = compiled.harnessEntries.filter((h) => h.regex.test(namedRaw)).map((h) => h.word);
@@ -404,8 +423,13 @@ function extractSectionTables(visibleBody, headingPattern, compiled, minScore) {
 
       const finalCell = cells[finalScoreCol] || "";
       const finalScore = parseScoreNumber(finalCell);
-      // Inspect reviewer/model and Final score cells only so a Notes cell like "none" does not reject a passing row.
-      const checkedCells = [cells[0] || "", modelCol > 0 ? cells[modelCol] || "" : "", finalCell];
+      // Inspect reviewer/model, Final score, and Verdict/Status/Outcome/Result cells (never Notes).
+      const checkedCells = [
+        cells[0] || "",
+        modelCol > 0 ? cells[modelCol] || "" : "",
+        finalCell,
+        ...statusCols.map((idx) => cells[idx] || ""),
+      ];
       const hasNotCompleted = checkedCells.some((cell) => NOT_COMPLETED.test(cell));
 
       if (hasNotCompleted || finalScore === null) {

@@ -193,6 +193,9 @@ for i, s in enumerate(shapes):
     raise AssertionError(f"shape {i} should have raised ValueError")
   except ValueError:
     pass
+# R4 #6: list followed directly by a ### heading then a top-level fence must reset list state and parse cleanly.
+_, _, heads, _ = mod.parse_top_headings(b"## Independent reviews\\n- item\\n### Sub\\n\`\`\`bash\\necho ok\\n\`\`\`\\n## Next\\nKeep.\\n")
+assert len(heads) == 2, f"expected 2 headings, got {heads}"
 print("PARSE_TOP_HEADINGS_OK")
 `,
         SYNC_SCRIPT,
@@ -288,6 +291,7 @@ test("sync-rule.py R7/R8/R9/R10/R13/R17/N1: symlinks, CRLF, diff preview, backup
         `
 import importlib.util, io, json, sys
 from contextlib import redirect_stdout
+from pathlib import Path
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("sync_rule", sys.argv[1])
 mod = importlib.util.module_from_spec(spec)
@@ -327,6 +331,24 @@ out2 = json.loads(buf2.getvalue())
 row0_fail = out2["results"][0]
 assert row0_fail["status"].startswith("rollback-failed:"), row0_fail
 assert row0_fail["backup"].endswith(".bak-rb2"), row0_fail
+
+# Also test current-file (row1) restore failure reporting when file 2 fails post-write and its own restore raises OSError.
+Path(sys.argv[3]).write_text("# A\\n\\n## Independent reviews\\nOriginal A.\\n", encoding="utf-8")
+calls[0] = 0
+def fail_file2_restore(src, dst):
+  if str(src).endswith(".bak-rb3"):
+    raise OSError("simulated current-file restore failure")
+  return orig_copy2(src, dst)
+mod.shutil.copy2 = fail_file2_restore
+buf3 = io.StringIO()
+with redirect_stdout(buf3):
+  rc3 = mod.main(["--rule", sys.argv[2], "--apply", "--backup-suffix", ".bak-rb3", "--target", sys.argv[3], "--target", sys.argv[4], "--json"])
+assert rc3 == 1
+out3 = json.loads(buf3.getvalue())
+row1_fail = out3["results"][1]
+assert row1_fail["status"].startswith("rollback-failed:"), row1_fail
+assert row1_fail["after"] == "", row1_fail
+assert row1_fail["backup"].endswith(".bak-rb3"), row1_fail
 print("ROLLBACK_OK")
 `,
         SYNC_SCRIPT,
@@ -390,18 +412,21 @@ test("check-review-family.mjs R2 & N3: exact PASS, unreadable/low score shapes, 
     `${passHeader}\n## Review score\n| Model | First | Final |\n| --- | --- | --- |\n| Claude Opus 5.6 | 4/10 | 4/10 |`,
     `${passHeader}\n## Review scores\n| Reviewer | First | Final |\n| --- | --- | --- |\n| Claude Opus 5.6 | 4/10 | 4/10 |`,
     `${passHeader}\n## Review score\n| Foo | Bar |\n| --- | --- |\n| Claude Opus 5.6 | 4/10 |`,
-    // Round 3 Finding 3 + Round 4 Finding 5: malformed FAIL/changes-requested lines on head commit must NOT be outvoted by PASS.
+    // Round 3 Finding 3 + Round 4 Finding 5 + Round 5: malformed FAIL / needs work / multi-count 0-findings lines block PASS.
     `Security review: Claude Opus 5.6 on ${HEAD_SHA} — FAIL\n${passHeader}`,
     `Security review: Claude Opus 5.6 on ${HEAD_SHA} — 3 must-fix findings, FAIL\n${passHeader}`,
     `Security review: Claude Opus 5.6 on ${HEAD_SHA} — failing\n${passHeader}`,
     `Security review: Claude Opus 5.6 on ${HEAD_SHA} — not passing\n${passHeader}`,
     `Security review: Claude Opus 5.6 on ${HEAD_SHA} — changes requested\n${passHeader}`,
-    // Round 4 Finding 3: subheading table, second Review score section, and pipe table without leading |.
+    `Security review: Claude Opus 5.6 on ${HEAD_SHA} — needs work\n${passHeader}`,
+    `Security review: Claude Opus 5.6 on ${HEAD_SHA} — 0 security findings, 2 must-fix findings open, PASS\n${passHeader}`,
+    `Security review: Claude Opus 5.6 on ${HEAD_SHA} — 0 low findings, cannot PASS\n${passHeader}`,
+    // Round 4 Finding 3 + Round 5: subheading table, second Review score section, Verdict=FAIL, Status=not run, and pipe table without leading |.
     `${passHeader}\n## Review score\n### Round 2\n| Reviewer | First | Final |\n| --- | --- | --- |\n| Claude Opus 5.6 | 4/10 | 4/10 |`,
+    `${passHeader}\n## Review score\n| Reviewer | First | Final | Verdict |\n| --- | --- | --- | --- |\n| Claude Opus 5.6 | 9/10 | 9/10 | FAIL |`,
+    `${passHeader}\n## Review score\n| Reviewer | First | Final | Status |\n| --- | --- | --- | --- |\n| Claude Opus 5.6 | 9/10 | 9/10 | not run |`,
     `${passHeader}\n## Review score\n| Reviewer | First | Final |\n| --- | --- | --- |\n| Claude Opus 5.6 | 9/10 | 9/10 |\n\n## Review score\n| Reviewer | First | Final |\n| --- | --- | --- |\n| Claude Opus 5.6 | 4/10 | 4/10 |`,
     `${passHeader}\n## Review score\nReviewer | First | Final\n--- | --- | ---\nClaude Opus 5.6 | 4/10 | 4/10`,
-    // Round 4 Finding 6: list followed directly by a heading then indented fence must still hide the fence.
-    `- item\n### Heading\n    ${passHeader}`,
     // List-indented code blocks hiding a review line must be ignored.
     `- Example:\n  \`\`\`md\n  ${passHeader}\n  \`\`\``,
     `- \`\`\`md\n  ${passHeader}\n  \`\`\``,
@@ -415,6 +440,65 @@ test("check-review-family.mjs R2 & N3: exact PASS, unreadable/low score shapes, 
       `should reject: ${body}`,
     );
   }
+
+  // Round 5: ### Plan review subheading under ## Review score must NOT count as code (table-only or fallback),
+  // AND an early 4/10 under ### Plan review must NOT block a 9/10 code review.
+  assert.equal(
+    evaluateReview({
+      commits: [GEMINI_COMMIT],
+      prBody: "## Review score\n### Plan review\n| Reviewer | First | Final |\n| --- | --- | --- |\n| Claude Opus 5.6 | 9/10 | 9/10 |",
+      config: EXAMPLE_CONFIG,
+    }).ok,
+    false,
+    "### Plan review 9/10 must not pass as code review",
+  );
+  assert.equal(
+    evaluateReview({
+      commits: [GEMINI_COMMIT],
+      prBody: [
+        passHeader,
+        "## Review score",
+        "### Plan review",
+        "| Reviewer | First | Final |",
+        "| --- | --- | --- |",
+        "| Claude Opus 5.6 | 4/10 | 4/10 |",
+        "### Code review",
+        "| Reviewer | First | Final |",
+        "| --- | --- | --- |",
+        "| Claude Opus 5.6 | 9/10 | 9/10 |",
+      ].join("\n"),
+      config: EXAMPLE_CONFIG,
+      headSha: HEAD_SHA,
+    }).ok,
+    true,
+    "### Plan review 4/10 must not block a 9/10 code review",
+  );
+
+  // Round 5: without --head-sha, `3 must-fix findings open` blocks PASS, and indented score table after list + ### is hidden.
+  assert.equal(
+    evaluateReview({
+      commits: [GEMINI_COMMIT],
+      prBody: `Security review: Claude Opus 5.6 — 3 must-fix findings open\n${passHeader}`,
+      config: EXAMPLE_CONFIG,
+    }).ok,
+    false,
+  );
+  assert.equal(
+    evaluateReview({
+      commits: [GEMINI_COMMIT],
+      prBody: [
+        "- item",
+        "### Heading",
+        "## Review score",
+        "    | Reviewer | First | Final |",
+        "    | --- | --- | --- |",
+        "    | Claude Opus 5.6 | 9/10 | 9/10 |",
+      ].join("\n"),
+      config: EXAMPLE_CONFIG,
+    }).ok,
+    false,
+    "indented score table after list + ### must be hidden",
+  );
 
   // Positive controls: PASS with Review scores + Model column + Notes "none" (R4 #4) + "0 must-fix findings, PASS" beside PASS (R4 #5).
   assert.equal(
