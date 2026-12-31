@@ -32,8 +32,12 @@ def snap_pieces(ps, fps_frac):
         va1 = Fraction(str(p["vb"]))
         af0 = round(a0 * fps_frac)
         af1 = round(a1 * fps_frac)
-        vf0 = af0 - round((a0 - va0) * fps_frac)
-        vf1 = af1 - round((a1 - va1) * fps_frac)
+        # Round split offsets to 4 decimals before frame conversion so tiny float noise
+        # on unrounded hand-made split plans cannot tip symmetric half-frame splits apart.
+        split_start = Fraction(f"{float(a0 - va0):.4f}")
+        split_end = Fraction(f"{float(a1 - va1):.4f}")
+        vf0 = af0 - round(split_start * fps_frac)
+        vf1 = af1 - round(split_end * fps_frac)
         if af1 <= af0 or vf1 <= vf0:
             sys.exit(f"piece {p['n']} is shorter than one frame at {fps_frac} fps")
         if af0 < 0 or vf0 < 0:

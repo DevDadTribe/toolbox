@@ -725,10 +725,11 @@ if sys.platform == "darwin":
     finally:
         os.environ.pop(mod.SANDBOX_ENV, None)
     # Real sandbox-exec using the script's own SANDBOX_EXEC + SANDBOX_PROFILE must block sockets.
+    script_p = ${JSON.stringify(script)}
     out_sb = subprocess.check_output([
         str(mod.SANDBOX_EXEC), "-p", mod.SANDBOX_PROFILE, sys.executable, "-I", "-B", "-c",
         f"import importlib.util, sys; sys.dont_write_bytecode=True; "
-        f"s=importlib.util.spec_from_file_location('lc', {${JSON.stringify(script)}!r}); "
+        f"s=importlib.util.spec_from_file_location('lc', {script_p!r}); "
         f"m=importlib.util.module_from_spec(s); sys.modules[s.name]=m; s.loader.exec_module(m); "
         f"print('BLOCKED' if m.verify_network_blocked() else 'OPEN')"
     ], text=True).strip()

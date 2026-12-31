@@ -111,7 +111,7 @@ def estimate_lag(
         z_score = 0.0
         peak_margin = 0.0
     confident = (
-        duration_sec >= 15.0
+        duration_sec >= (15.0 - 1.5 / fps)
         and visibility >= 0.7
         and peak >= 0.25
         and z_score >= 4.0
@@ -263,17 +263,22 @@ def measure_window(
 
 
 def verify_network_blocked() -> bool:
-    """Return True if the OS kernel blocks network socket creation/binding (no packet is sent)."""
-    sock = None
-    try:
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        sock.bind(("127.0.0.1", 0))
-        return False
-    except PermissionError:
-        return True
-    finally:
-        if sock is not None:
-            sock.close()
+    """Return True if the OS kernel blocks both outbound UDP connect and bind (no packet is sent)."""
+    for op in ("connect", "bind"):
+        sock = None
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            if op == "connect":
+                sock.connect(("127.0.0.1", 9))
+            else:
+                sock.bind(("127.0.0.1", 0))
+            return False
+        except PermissionError:
+            continue
+        finally:
+            if sock is not None:
+                sock.close()
+    return True
 
 
 def ensure_network_sandbox(argv: list[str], allow_mediapipe_network: bool) -> int | None:
