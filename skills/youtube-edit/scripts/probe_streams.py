@@ -66,12 +66,20 @@ def run_ffprobe(path: Path, extra_args: list[str]) -> dict:
         "-i",
         str(resolved),
     ]
-    out = subprocess.check_output(cmd, text=True)
-    return json.loads(out)
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        detail = res.stderr.strip() or f"ffprobe exited with status {res.returncode}"
+        raise ValueError(detail)
+    if res.stderr.strip():
+        raise ValueError(f"ffprobe reported stream/container errors: {res.stderr.strip()}")
+    return json.loads(res.stdout)
 
 
-def scan_frame_vfr(path: Path, max_frames: int) -> tuple[bool, int, float | None, str]:
+def scan_frame_vfr(path: Path, max_frames: int, time_base: str | None = None) -> tuple[bool, int, float | None, str]:
     """Inspect decoded video frame presentation timestamps to catch VFR hidden behind CFR headers."""
+    # Read 16 extra packets past max_frames so H.264/HEVC B-frame reordering never leaves
+    # missing B-frames at the artificial -read_intervals cutoff (max DPB reorder depth is 16).
+    read_limit = max_frames + 16
     data = run_ffprobe(
         path,
         [
@@ -80,7 +88,7 @@ def scan_frame_vfr(path: Path, max_frames: int) -> tuple[bool, int, float | None
             "-show_entries",
             "frame=best_effort_timestamp_time",
             "-read_intervals",
-            f"%+#{max_frames}",
+            f"%+#{read_limit}",
         ],
     )
     times: list[float] = []
@@ -88,6 +96,8 @@ def scan_frame_vfr(path: Path, max_frames: int) -> tuple[bool, int, float | None
         val = parse_float(frame.get("best_effort_timestamp_time"))
         if val is not None:
             times.append(val)
+    if len(times) > max_frames:
+        times = times[:max_frames]
     if len(times) < 3:
         return False, len(times), None, ""
     raw_deltas = [b - a for a, b in zip(times, times[1:])]
@@ -97,11 +107,15 @@ def scan_frame_vfr(path: Path, max_frames: int) -> tuple[bool, int, float | None
     median = sorted_deltas[len(sorted_deltas) // 2]
     if median <= 0:
         return True, len(times), None, f"zero median frame interval across {len(times)} frames"
-    max_dev = max(abs(d - median) / median for d in raw_deltas)
-    # > 5% frame-duration jitter indicates variable frame rate or dropped/duplicated frames.
-    if max_dev > 0.05:
-        return True, len(times), round(max_dev, 4), f"frame timestamp jitter {max_dev:.1%} across {len(times)} frames"
-    return False, len(times), round(max_dev, 4), ""
+    tb_frac = parse_fraction(time_base)
+    tb_sec = float(tb_frac) if tb_frac is not None else 0.0
+    # Allow either 5% of median duration OR 1.5 container time-base ticks (e.g. 1 ms MKV rounding at 60 fps).
+    tol = max(0.05 * median, 1.5 * tb_sec)
+    max_abs_dev = max(abs(d - median) for d in raw_deltas)
+    max_rel_dev = max_abs_dev / median
+    if max_abs_dev > tol:
+        return True, len(times), round(max_rel_dev, 4), f"frame timestamp jitter {max_rel_dev:.1%} across {len(times)} frames"
+    return False, len(times), round(max_rel_dev, 4), ""
 
 
 def probe_file(path: Path, scan_frames: int) -> dict:
@@ -137,7 +151,7 @@ def probe_file(path: Path, scan_frames: int) -> dict:
                 vfr_reason = f"avg_frame_rate ({v.get('avg_frame_rate')}) differs from r_frame_rate ({v.get('r_frame_rate')})"
         scanned_count = 0
         if scan_frames > 0:
-            scanned_vfr, scanned_count, _, scanned_reason = scan_frame_vfr(path, scan_frames)
+            scanned_vfr, scanned_count, _, scanned_reason = scan_frame_vfr(path, scan_frames, v.get("time_base"))
             if scanned_vfr:
                 vfr_suspected = True
                 vfr_reason = scanned_reason
@@ -161,17 +175,31 @@ def probe_file(path: Path, scan_frames: int) -> dict:
 
     audio_info = None
     if audios:
-        a = audios[0]
-        a_start = parse_float(a.get("start_time"))
-        a_sr = parse_float(a.get("sample_rate"))
+        audio_tracks = []
+        for idx, a in enumerate(audios):
+            a_start = parse_float(a.get("start_time"))
+            a_sr = parse_float(a.get("sample_rate"))
+            audio_tracks.append(
+                {
+                    "index": idx,
+                    "codec": a.get("codec_name"),
+                    "sample_rate": int(a_sr) if a_sr is not None else None,
+                    "channels": a.get("channels"),
+                    "time_base": a.get("time_base"),
+                    "start_time": a_start if a_start is not None else 0.0,
+                    "duration": parse_float(a.get("duration")),
+                }
+            )
+        first = audio_tracks[0]
         audio_info = {
             "count": len(audios),
-            "codec": a.get("codec_name"),
-            "sample_rate": int(a_sr) if a_sr is not None else None,
-            "channels": a.get("channels"),
-            "time_base": a.get("time_base"),
-            "start_time": a_start if a_start is not None else 0.0,
-            "duration": parse_float(a.get("duration")),
+            "codec": first["codec"],
+            "sample_rate": first["sample_rate"],
+            "channels": first["channels"],
+            "time_base": first["time_base"],
+            "start_time": first["start_time"],
+            "duration": first["duration"],
+            "tracks": audio_tracks,
         }
 
     fmt_start = parse_float(fmt.get("start_time"))
@@ -195,9 +223,10 @@ def analyze_inventory(items: list[dict]) -> list[str]:
         name = Path(item["file"]).name
         v = item["video"]
         a = item["audio"]
-        if v is None:
-            warnings.append(f"{name}: no video stream found")
-        else:
+        if v is None and a is None:
+            warnings.append(f"{name}: no video or audio stream found")
+            continue
+        if v is not None:
             if v["vfr_suspected"]:
                 warnings.append(f"{name}: possible VFR ({v['vfr_reason']}); normalize to CFR before frame cutting")
             avg = parse_fraction(v["avg_frame_rate"])
@@ -209,13 +238,22 @@ def analyze_inventory(items: list[dict]) -> list[str]:
         if a is None:
             warnings.append(f"{name}: no audio stream found (camera-only feed needs external sync mark)")
         else:
-            if a["sample_rate"] is not None:
-                sample_rates.add(a["sample_rate"])
-            if abs(a["start_time"]) > 0.04:
-                warnings.append(f"{name}: non-zero audio start_time ({a['start_time']:.4f}s)")
-            if v is not None and abs(v["start_time"] - a["start_time"]) > 0.04:
+            tracks = a.get("tracks") or [a]
+            file_rates: set[int] = set()
+            for t_idx, track in enumerate(tracks):
+                track_label = f"{name}[a:{t_idx}]" if len(tracks) > 1 else name
+                if track["sample_rate"] is not None:
+                    sample_rates.add(track["sample_rate"])
+                    file_rates.add(track["sample_rate"])
+                if abs(track["start_time"]) > 0.04:
+                    warnings.append(f"{track_label}: non-zero audio start_time ({track['start_time']:.4f}s)")
+                if v is not None and abs(v["start_time"] - track["start_time"]) > 0.04:
+                    warnings.append(
+                        f"{track_label}: internal audio/video start offset ({v['start_time'] - track['start_time']:+.4f}s)"
+                    )
+            if len(file_rates) > 1:
                 warnings.append(
-                    f"{name}: internal audio/video start offset ({v['start_time'] - a['start_time']:+.4f}s)"
+                    f"{name}: multiple audio tracks with mismatched sample rates ({', '.join(str(r) for r in sorted(file_rates))} Hz)"
                 )
 
     if len(fps_set) > 1:
@@ -283,7 +321,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"{v['width']}x{v['height']} {v['avg_frame_rate']} ({v['fps_decimal']} fps) "
                 f"start={v['start_time']:.3f}s rot={v['rotation']} vfr={'YES' if v['vfr_suspected'] else 'no'}"
                 if v
-                else "no video"
+                else "audio-only"
             )
             a_desc = (
                 f"{a['codec']} {a['sample_rate']}Hz {a['channels']}ch start={a['start_time']:.3f}s"

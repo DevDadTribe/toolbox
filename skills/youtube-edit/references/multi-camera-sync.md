@@ -33,8 +33,10 @@ Before making any cuts, inventory every video and audio file with `scripts/probe
 python3 -I KIT/scripts/probe_streams.py host.mp4 guest.mp4 screen.mp4
 ```
 
-Pass `--json` for machine-readable output or `--scan-frames` to check real frame timestamps for
-variable frame rate (VFR) when container headers look clean.
+Pass `--json` for machine-readable output or `--scan-frames 120` (any positive frame count) to
+check real frame timestamps for variable frame rate (VFR) when container headers look clean.
+Separate audio-only files (such as `.wav` or `.m4a` voice tracks) are checked for sample-rate and
+start-time alignment without triggering a missing-video warning.
 
 Resolve every warning before cutting:
 
@@ -85,12 +87,18 @@ second-pass recut:
      zero can hide equal and opposite errors).
 4. **Optional local mouth meter (second opinion only).** If `ghost-editor` installed the local
    MediaPipe face landmarker in `~/.venvs/media`, you can run `scripts/lipsync_check.py` on a
-   steady single-mouth crop (zero network calls):
+   steady single-mouth crop. On macOS, the script runs MediaPipe inside a no-network sandbox
+   (`sandbox-exec` denying `network*`) so MediaPipe cannot send usage telemetry to Google; video
+   never leaves the device. On non-macOS systems where that sandbox is unavailable, it refuses to
+   run unless you pass `--allow-mediapipe-network` explicitly.
 
    ```bash
    ~/.venvs/media/bin/python -I KIT/scripts/lipsync_check.py take.mp4 \
      --times 15,75,150 --window 30 --crop 480:270:200:100
    ```
+
+   **Coordinate order warning:** `--crop` takes `W:H:X:Y` (ffmpeg order: width, height, x, y),
+   whereas `mouth` in `review.json` below takes `[X, Y, W, H]`.
 
    Confirm each time window contains only that speaker, and sanity-check on a known-good clip plus
    a deliberately shifted copy. A flat peak, low visibility, occlusion, or overlapping speech cannot
@@ -127,6 +135,12 @@ zero-based CFR MP4.
 `caption_mode` and `chapter_mode` each accept `embedded` (verified against actual MP4 tracks),
 `external`, `none`, or `burned` (captions only). External or burned modes require
 `caption_checked: true` or `chapter_checked: true` in `review.json` after manual review.
+
+- `captions`: ordered, non-overlapping list of `[start_frame, end_frame]` integer pairs (for
+  example `[[0, 45], [45, 90]]`).
+- `chapters`: sorted unique integer frame numbers; when non-empty, the first chapter must be `0`
+  (for example `[0, 60]`).
+- Rotated exports are refused; bake rotation into the pixels before gating.
 
 ### Step 2: Inspect the export and get its hashes
 
@@ -178,9 +192,14 @@ Run the gate:
 python3 -I KIT/scripts/sync_gate.py export.mp4 plan.json review.json
 ```
 
-Any clock error, VFR jump, audio gap, stale hash, uncovered speaking turn, reused tile during
-overlap, frozen mouth crop, missing start/middle/end/10-second anchor, error above 1 frame, or
-drift above 1 frame exits non-zero (`HOLD`). Fix the affected feed, re-export, and re-run.
+Any clock error, VFR jump, audio gap or oversized audio packet, rotated export, stale hash,
+uncovered speaking turn, reused tile during overlap, frozen mouth crop, missing
+start/middle/end/10-second anchor, error above 1 frame, or drift above 1 frame across a speaking
+turn exits non-zero (`HOLD`). Fix the affected feed, re-export, and re-run.
+
+Note on pauses: the freeze veto flags any mouth box that stays motionless for about 0.5 seconds. If
+a speaker truly holds completely still during a long silent pause inside a turn, split the speaking
+turn around the pause or verify the `mouth` `[X, Y, W, H]` box covers the moving mouth.
 
 **Honest limit:** `sync_gate.py` checks clocks, decode, packet continuity, turn coverage, crop
 motion, and evidence consistency. **It cannot hear words, verify speaker identity, or catch a

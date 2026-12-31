@@ -46,6 +46,9 @@ Settings live in `~/.config/youtube-edit/settings.json` (the installer makes it)
   `~/.hyperframes/config.json` and inside ghost-editor. Run HyperFrames through
   `KIT/scripts/hf-quiet.sh` too. If a HyperFrames skill offers to send a usage note
   (`hyperframes events`), skip it.
+- The optional mouth meter (`KIT/scripts/lipsync_check.py`) uses MediaPipe, whose runtime tries to
+  send usage metrics to Google even though the video stays local. On macOS, the script runs
+  MediaPipe inside a no-network sandbox (`sandbox-exec`) so outbound connections are blocked.
 - Never upload anything. The person publishes.
 
 ## 1. Bring the footage in
@@ -76,8 +79,8 @@ Settings live in `~/.config/youtube-edit/settings.json` (the installer makes it)
   `takes/index.html` with the first and last frame and the words of every kept piece (for
   multi-camera edits, start with a 20-second proof showing a speaker change and any overlap). Show
   it and wait for the person's OK. Best-take picking is new in this kit: tell them to check every pick.
-- Then cut the 16:9 master at the camera's own size, at the conformed constant frame rate
-  (ghost-editor plans solo cuts on a 30 fps grid):
+- Then cut the 16:9 solo master at the camera's own size (defaults to 30 fps for ghost-editor
+  plans; pass `--fps 30000/1001` or your conformed rational rate when cutting non-30 fps footage):
   `python3 KIT/scripts/cut_from_plan.py build/plan.json in.mp4 --out cut.mp4`.
 - ghost-editor's 19 styles make vertical reels. Use them only for a reel, never for the long video.
 
@@ -91,9 +94,10 @@ Transcribe the CUT file, not the raw one, so every time matches the edit.
 ## 4. Graphics: Speaker, Overlay or Cover
 
 Plan line by line with `talking-head-b-roll` (its SKILL.md is the method): A Speaker (the person is
-the point), B Overlay (one fact beside the face), C Cover (full frame only outside recorded speech;
-during recorded speech keep the moving speaker live beside the graphic, and keep both speakers live
-during overlap). Open and close on the speaker; no speaker-only stretch over about 8 s.
+the point), B Overlay (one fact beside the face), C Cover (3 to 8 s, full frame for solo talking
+heads). Open and close on the speaker; no speaker-only stretch over about 8 s. On multi-speaker
+videos (webinars, podcasts, interviews), keep the speaking person live beside any slide or graphic
+during speech and keep both speakers live during overlap (see `KIT/references/multi-camera-sync.md`).
 
 - Timing: structure leads by about 6 frames, a key number lands on its word, a punchline waits for the reveal.
 - Run `render.mjs page.html --check` until it says nothing, then look at a still of every scene

@@ -3,7 +3,12 @@
 
 Positive lag (ms) means the picture is LATE (lips move after the sound).
 Uses local ffmpeg + numpy + mediapipe with the local face_landmarker.task model
-already installed by ghost-editor. Never uploads or downloads anything.
+already installed by ghost-editor. Video never leaves the machine.
+
+Privacy note: MediaPipe's runtime may attempt to send usage telemetry to Google
+even though the video stays local. On macOS, this script automatically runs the
+MediaPipe step inside a no-network sandbox (sandbox-exec denying network*). On
+other platforms, pass --allow-mediapipe-network explicitly or run offline.
 
 Treat output as supporting evidence only: a flat peak, low face visibility, occlusion,
 or overlapping speech cannot prove sync. Always confirm by watching and stepping frames.
@@ -12,8 +17,10 @@ or overlapping speech cannot prove sync. Always confirm by watching and stepping
 from __future__ import annotations
 
 import argparse
+import array
 import json
 import math
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -21,6 +28,9 @@ import sys
 
 DEFAULT_MODEL = Path.home() / ".agents/skills/ghost-editor/library/models/face_landmarker.task"
 CROP_RE = re.compile(r"^\d+:\d+:\d+:\d+$")
+SANDBOX_EXEC = Path("/usr/bin/sandbox-exec")
+SANDBOX_PROFILE = "(version 1)(allow default)(deny network*)"
+SANDBOX_ENV = "YOUTUBE_EDIT_LIPSYNC_SANDBOXED"
 
 
 def estimate_lag(
@@ -97,6 +107,95 @@ def estimate_lag(
     }
 
 
+def extract_streams(
+    video_path: Path,
+    start_sec: float,
+    duration_sec: float,
+    fps: int,
+    crop: str | None,
+    width: int = 640,
+    height: int = 360,
+) -> tuple[bytes, bytes]:
+    """Decode aligned RGB24 video frames and 16 kHz mono PCM audio from a local file.
+
+    Uses fps=N:start_time=0 and aresample=16000:async=1:first_pts=0 so streams with
+    delayed start timestamps stay aligned on the container timeline.
+    """
+    resolved = str(video_path.resolve())
+    vf = (f"crop={crop}," if crop else "") + f"fps={fps}:start_time=0,scale={width}:{height}"
+    raw_v = subprocess.check_output(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-nostdin",
+            "-protocol_whitelist",
+            "file",
+            "-ss",
+            str(start_sec),
+            "-t",
+            str(duration_sec),
+            "-i",
+            resolved,
+            "-vf",
+            vf,
+            "-an",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "-",
+        ]
+    )
+    raw_a = subprocess.check_output(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-nostdin",
+            "-protocol_whitelist",
+            "file",
+            "-ss",
+            str(start_sec),
+            "-t",
+            str(duration_sec),
+            "-i",
+            resolved,
+            "-af",
+            "aresample=16000:async=1:first_pts=0",
+            "-vn",
+            "-ac",
+            "1",
+            "-ar",
+            "16000",
+            "-f",
+            "s16le",
+            "-",
+        ]
+    )
+    return raw_v, raw_a
+
+
+def compute_audio_envelope(raw_a: bytes, fps: int, frame_count: int) -> list[float]:
+    """Compute per-frame RMS audio level using exact fractional hop boundaries (no drift at 60 fps)."""
+    samples = array.array("h")
+    samples.frombytes(raw_a[: len(raw_a) - (len(raw_a) % 2)])
+    if sys.byteorder != "little":
+        samples.byteswap()
+    hop = 16000.0 / fps
+    n = min(frame_count, int(len(samples) / hop))
+    env: list[float] = []
+    for i in range(n):
+        lo = round(i * hop)
+        hi = min(len(samples), round((i + 1) * hop))
+        if hi <= lo:
+            env.append(1.0)
+            continue
+        seg = samples[lo:hi]
+        env.append(math.sqrt(sum(s * s for s in seg) / len(seg) + 1.0))
+    return env
+
+
 def measure_window(
     video_path: Path,
     start_sec: float,
@@ -119,64 +218,16 @@ def measure_window(
     if not model_path.is_file():
         raise RuntimeError(f"local face_landmarker.task model not found at {model_path}")
 
-    resolved = str(video_path.resolve())
     w, h = 640, 360
-    vf = (f"crop={crop}," if crop else "") + f"fps={fps},scale={w}:{h}"
-    raw_v = subprocess.check_output(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-nostdin",
-            "-protocol_whitelist",
-            "file",
-            "-ss",
-            str(start_sec),
-            "-t",
-            str(duration_sec),
-            "-i",
-            resolved,
-            "-vf",
-            vf,
-            "-f",
-            "rawvideo",
-            "-pix_fmt",
-            "rgb24",
-            "-",
-        ]
-    )
-    frames = np.frombuffer(raw_v, np.uint8).reshape(-1, h, w, 3)
-
-    raw_a = subprocess.check_output(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-nostdin",
-            "-protocol_whitelist",
-            "file",
-            "-ss",
-            str(start_sec),
-            "-t",
-            str(duration_sec),
-            "-i",
-            resolved,
-            "-ac",
-            "1",
-            "-ar",
-            "16000",
-            "-f",
-            "s16le",
-            "-",
-        ]
-    )
-    samples = np.frombuffer(raw_a, np.int16).astype(np.float32)
-    hop = 16000 // fps
-    n = min(len(frames), len(samples) // hop)
+    raw_v, raw_a = extract_streams(video_path, start_sec, duration_sec, fps, crop, w, h)
+    frame_bytes = w * h * 3
+    frame_count = len(raw_v) // frame_bytes
+    frames = np.frombuffer(raw_v[: frame_count * frame_bytes], np.uint8).reshape(frame_count, h, w, 3)
+    audio_env = compute_audio_envelope(raw_a, fps, frame_count)
+    n = len(audio_env)
     if n < 5:
         return None
 
-    audio_env = [float(np.sqrt(np.mean(samples[i * hop : (i + 1) * hop] ** 2) + 1.0)) for i in range(n)]
     mouth_open: list[float] = []
     with vision.FaceLandmarker.create_from_options(
         vision.FaceLandmarkerOptions(
@@ -187,7 +238,7 @@ def measure_window(
     ) as landmarker:
         for i in range(n):
             img = mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(frames[i]))
-            res = landmarker.detect_for_video(img, int(i * 1000 / fps))
+            res = landmarker.detect_for_video(img, int(round(i * 1000.0 / fps)))
             if res.face_landmarks:
                 lm = res.face_landmarks[0]
                 mouth_open.append(abs(lm[14].y - lm[13].y) / (abs(lm[152].y - lm[10].y) + 1e-6))
@@ -195,6 +246,21 @@ def measure_window(
                 mouth_open.append(float("nan"))
 
     return estimate_lag(mouth_open, audio_env, fps=float(fps), max_lag_sec=max_lag_sec)
+
+
+def ensure_network_sandbox(argv: list[str], allow_mediapipe_network: bool) -> int | None:
+    """Block outbound network inside MediaPipe via macOS sandbox-exec unless already sandboxed."""
+    if os.environ.get(SANDBOX_ENV) == "1" or allow_mediapipe_network:
+        return None
+    if sys.platform == "darwin" and SANDBOX_EXEC.is_file():
+        env = {**os.environ, SANDBOX_ENV: "1"}
+        script_path = str(Path(__file__).resolve())
+        cmd = [str(SANDBOX_EXEC), "-p", SANDBOX_PROFILE, sys.executable, "-I", "-B", script_path, *argv]
+        return subprocess.run(cmd, env=env).returncode
+    raise RuntimeError(
+        "MediaPipe may send usage telemetry to Google and no macOS network sandbox is available here. "
+        "Run offline/firewalled and pass --allow-mediapipe-network if you accept that, or step frames manually."
+    )
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -206,12 +272,18 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--fps", type=int, default=25, help="Analysis frame rate (default: 25).")
     parser.add_argument("--max-lag", type=float, default=1.0, help="Max lag search window in seconds (default: 1.0).")
     parser.add_argument("--model", type=Path, default=DEFAULT_MODEL, help="Path to local face_landmarker.task.")
+    parser.add_argument(
+        "--allow-mediapipe-network",
+        action="store_true",
+        help="Required on non-macOS systems where sandbox-exec cannot block MediaPipe telemetry.",
+    )
     parser.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON summary.")
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = parse_args(sys.argv[1:] if argv is None else argv)
+    raw_argv = sys.argv[1:] if argv is None else list(argv)
+    args = parse_args(raw_argv)
     if "://" in str(args.video) or not args.video.is_file():
         print(f"Error: local video file not found: {args.video}", file=sys.stderr)
         return 2
@@ -231,6 +303,10 @@ def main(argv: list[str] | None = None) -> int:
     if not starts or any(not math.isfinite(t) or t < 0 for t in starts):
         print("Error: --times must contain non-negative finite timestamps.", file=sys.stderr)
         return 2
+
+    sandbox_rc = ensure_network_sandbox(raw_argv, args.allow_mediapipe_network)
+    if sandbox_rc is not None:
+        return sandbox_rc
 
     results = []
     for t in starts:

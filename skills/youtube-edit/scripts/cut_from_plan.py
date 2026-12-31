@@ -4,10 +4,21 @@
     python3 cut_from_plan.py build/plan.json in.mp4 --out cut.mp4           the cut, at the source's own size
 plan.json is plan_cut.py's output: pieces with the voice at a/b and the picture at va/vb (raw seconds).
 ghost-editor's own assemble step makes a vertical reel; this keeps the original frame for a long video.
-The cut is 30 fps, because plan_cut.py places every cut on a 30 fps grid."""
+The cut defaults to 30 fps (matching plan_cut.py's 30 fps grid); pass --fps 30000/1001 (or any positive rational) to preserve a different conformed frame rate."""
 import argparse, html, json, os, subprocess, sys
+from fractions import Fraction
 
-FPS = 30
+DEFAULT_FPS = "30"
+
+
+def parse_fps(raw):
+    try:
+        frac = Fraction(str(raw))
+    except (ValueError, ZeroDivisionError):
+        sys.exit(f"invalid --fps value: {raw}")
+    if frac <= 0:
+        sys.exit(f"--fps must be positive: {raw}")
+    return str(frac.numerator) if frac.denominator == 1 else f"{frac.numerator}/{frac.denominator}"
 
 
 def pieces(plan_path):
@@ -48,11 +59,12 @@ def sheet(ps, src, folder):
     print(f"{len(ps)} pieces -> {os.path.join(folder, 'index.html')}")
 
 
-def cut(ps, src, out):
+def cut(ps, src, out, fps=DEFAULT_FPS):
     # Picture and voice are two separate chains. In a split edit a piece's picture (va/vb) and voice (a/b)
     # differ by a few frames; joined piece by piece they would leave gaps and drift. Joined as two whole
     # chains, the totals match and every cut lines up, as in ghost-editor's own assemble step.
-    v = [f"[0:v]fps={FPS},trim=start={p['va']:.4f}:end={p['vb']:.4f},setpts=PTS-STARTPTS[v{i}]" for i, p in enumerate(ps)]
+    fps_expr = parse_fps(fps)
+    v = [f"[0:v]fps={fps_expr},trim=start={p['va']:.4f}:end={p['vb']:.4f},setpts=PTS-STARTPTS[v{i}]" for i, p in enumerate(ps)]
     a = [f"[0:a]atrim=start={p['a']:.4f}:end={p['b']:.4f},asetpts=PTS-STARTPTS[a{i}]" for i, p in enumerate(ps)]
     n = len(ps)
     graph = ";".join(v + a + ["".join(f"[v{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[v]",
@@ -68,6 +80,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("plan"); ap.add_argument("src")
     ap.add_argument("--sheet"); ap.add_argument("--out")
+    ap.add_argument("--fps", default=DEFAULT_FPS, help="Output constant frame rate (default: 30; accepts rationals like 30000/1001).")
     a = ap.parse_args()
     if not (a.sheet or a.out):
         ap.error("give --sheet, --out or both")
@@ -75,4 +88,4 @@ if __name__ == "__main__":
     if a.sheet:
         sheet(ps, a.src, a.sheet)
     if a.out:
-        cut(ps, a.src, a.out)
+        cut(ps, a.src, a.out, fps=a.fps)

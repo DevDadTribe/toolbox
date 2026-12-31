@@ -29,7 +29,28 @@ def is_strict_int(value: object) -> bool:
 
 
 def is_finite_number(value: object) -> bool:
-    return type(value) in (int, float) and math.isfinite(float(value))
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except OverflowError:
+        return False
+
+
+def extract_rotation(video_stream: dict) -> int:
+    tags = video_stream.get("tags") or {}
+    if "rotate" in tags:
+        try:
+            return int(float(tags["rotate"])) % 360
+        except (ValueError, TypeError, OverflowError):
+            pass
+    for item in video_stream.get("side_data_list") or []:
+        if "rotation" in item:
+            try:
+                return int(float(item["rotation"])) % 360
+            except (ValueError, TypeError, OverflowError):
+                pass
+    return 0
 
 
 def sha256_file(path: Path) -> str:
@@ -61,6 +82,7 @@ def inspect_audio_packets(resolved: Path, audio: dict, fps: Fraction) -> None:
     rows = subprocess.check_output(cmd, text=True).splitlines()
     first_start: int | None = None
     prev_end: int | None = None
+    packets: list[tuple[int, int]] = []
     for row in rows:
         if not row.strip():
             continue
@@ -73,9 +95,18 @@ def inspect_audio_packets(resolved: Path, audio: dict, fps: Fraction) -> None:
             duration > 0 and (prev_end is None or abs(start - prev_end) <= 1),
             f"audio discontinuity near tick {start}",
         )
+        packets.append((start, duration))
         prev_end = start + duration
-    require(prev_end is not None and first_start is not None, "no audio packets found")
+    require(prev_end is not None and first_start is not None and bool(packets), "no audio packets found")
     tb = Fraction(audio["time_base"])
+    durations = sorted(dur for _, dur in packets)
+    nominal = durations[(len(durations) - 1) // 2]
+    require(nominal * tb <= Fraction(1, 10), f"oversized nominal audio packet duration ({float(nominal * tb):.4f}s)")
+    for start, duration in packets:
+        require(
+            duration <= nominal + 1,
+            f"oversized audio packet near tick {start} ({duration} ticks vs nominal {nominal}); possible audio hole",
+        )
     first_sec = first_start * tb
     require(
         Fraction(-1, 10) <= first_sec <= Fraction(1, 1) / fps,
@@ -104,6 +135,10 @@ def inspect_media(path: Path) -> dict:
 
     video = single_track("video")
     audio = single_track("audio")
+    require(
+        extract_rotation(video) == 0,
+        f"rotated export ({extract_rotation(video)} deg); bake rotation into pixels before gating",
+    )
     fps = Fraction(video["avg_frame_rate"])
     require(fps > 0, "missing or invalid video frame rate")
     tick = Fraction(video["time_base"])
@@ -374,18 +409,25 @@ def audit(path: Path, meta: dict, plan: dict, review: dict, render_hash: str, pl
         )
         require((max(errors) - min(errors)) <= 1.0, f"{label}: lip-sync drift across turn exceeds 1 frame")
 
-    # Every frame of every speaking turn must be contiguously covered by reviewed live shots.
+    # Every frame of every speaking turn must be contiguously covered by reviewed live shots,
+    # and drift across all shots within the same speaking turn must stay within 1 frame.
     for spk, a, b in turns:
         cursor = a
-        matching = sorted(
-            (q["start"], q["end"])
-            for q in shots
-            if q["speaker"] == spk and a <= q["start"] and q["end"] <= b
+        matching_shots = sorted(
+            (q for q in shots if q["speaker"] == spk and a <= q["start"] and q["end"] <= b),
+            key=lambda q: (q["start"], q["end"]),
         )
-        for u, v in matching:
+        turn_errors: list[float] = []
+        for q in matching_shots:
+            u, v = q["start"], q["end"]
             require(u == cursor, f"{spk} uncovered or overlapping at frame {cursor}")
             cursor = v
+            turn_errors.extend(float(err_val) for _, err_val in q["anchors"])
         require(cursor == b, f"{spk} missing live video coverage at frame {cursor}")
+        require(
+            bool(turn_errors) and (max(turn_errors) - min(turn_errors)) <= 1.0,
+            f"{spk} frames {a}-{b}: lip-sync drift across speaking turn exceeds 1 frame",
+        )
 
     for shot in shots:
         check_mouth_motion(path, shot, fps)
@@ -428,6 +470,7 @@ if __name__ == "__main__":
         KeyError,
         TypeError,
         AttributeError,
+        OverflowError,
         ZeroDivisionError,
         OSError,
         json.JSONDecodeError,
