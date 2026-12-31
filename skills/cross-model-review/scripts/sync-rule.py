@@ -39,6 +39,7 @@ LIST_MARKER_RE = re.compile(r"^([ \t]{0,3})(?:[-+*]|\d{1,9}[.)])([ \t]+|$)")
 FENCE_BT_BODY_RE = re.compile(r"^(`{3,})([^`]*)$")
 FENCE_TILDE_BODY_RE = re.compile(r"^(~{3,})(.*)$")
 FENCE_CLOSE_BODY_RE = re.compile(r"^(`{3,}|~{3,})[ \t]*$")
+ANY_ATX_HEADING_RE = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)")
 ATX_H1_H2_RE = re.compile(r"^ {0,3}(#{1,2})(?:[ \t]+(.*?)[ \t]*#*[ \t]*|[ \t]*)$")
 SETEXT_UNDERLINE_RE = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
 THEMATIC_BREAK_RE = re.compile(r"^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$")
@@ -214,7 +215,7 @@ def parse_top_headings(
                 starts_block = bool(
                     q_depth > 0
                     or saw_blank_in_list
-                    or ATX_H1_H2_RE.match(line)
+                    or ANY_ATX_HEADING_RE.match(line)
                     or THEMATIC_BREAK_RE.match(line)
                     or (indent <= 3 and (FENCE_BT_BODY_RE.match(trimmed) or FENCE_TILDE_BODY_RE.match(trimmed)))
                 )
@@ -796,10 +797,7 @@ def main(argv: list[str] | None = None) -> int:
                     plan["expected_other_headings"],  # type: ignore[arg-type]
                     rule_fp,
                 ):
-                    shutil.copy2(backup_path, real)
-                    backup_path.unlink(missing_ok=True)
-                    backup_created = False
-                    raise RuntimeError("post-write byte-exact verification failed; restored backup")
+                    raise RuntimeError("post-write byte-exact verification failed")
                 row = {
                     "path": str(display),
                     "real_path": str(real),
@@ -813,12 +811,17 @@ def main(argv: list[str] | None = None) -> int:
                 results.append(row)
                 applied_history.append((real, backup_path, row))
             except Exception as err:
+                current_status = f"error: {err}"
+                current_after = str(plan["before_fp"])
+                current_backup: str | None = None
                 if backup_created and backup_path.exists():
                     try:
                         shutil.copy2(backup_path, real)
                         backup_path.unlink(missing_ok=True)
-                    except OSError:
-                        pass
+                    except OSError as cur_rb_err:
+                        current_status = f"rollback-failed: {err} (restore error: {cur_rb_err})"
+                        current_after = ""
+                        current_backup = str(backup_path)
                 # Roll back every earlier file updated in this batch and report exact outcome per row.
                 for prev_real, prev_backup, prev_row in reversed(applied_history):
                     try:
@@ -832,15 +835,16 @@ def main(argv: list[str] | None = None) -> int:
                         prev_row["status"] = f"rollback-failed: {rb_err}"
                         prev_row["backup"] = str(prev_backup)
                         prev_row.pop("rest", None)
-                results.append(
-                    {
-                        "path": str(display),
-                        "real_path": str(real),
-                        "status": f"error: {err}",
-                        "before": str(plan["before_fp"]),
-                        "after": str(plan["before_fp"]),
-                    }
-                )
+                err_row: dict[str, str] = {
+                    "path": str(display),
+                    "real_path": str(real),
+                    "status": current_status,
+                    "before": str(plan["before_fp"]),
+                    "after": current_after,
+                }
+                if current_backup is not None:
+                    err_row["backup"] = current_backup
+                results.append(err_row)
                 exit_code = 1
                 batch_failed = True
                 continue

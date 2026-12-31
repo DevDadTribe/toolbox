@@ -23,7 +23,7 @@ const CLAUDE_COMMIT = "feat: update ui\n\nCo-Authored-By: Claude Opus 5.6 <norep
 const CODEX_COMMIT = "fix: edge case\n\nCo-Authored-By: OpenAI Codex <codex@openai.com>";
 
 function runSync(args) {
-  return spawnSync("python3", ["-I", SYNC_SCRIPT, ...args], { encoding: "utf8" });
+  return spawnSync("python3", ["-I", "-B", SYNC_SCRIPT, ...args], { encoding: "utf8" });
 }
 
 test("sync-rule.py R1, Finding 4 & N4: list-contained unclosed fences, closed list fence with # comment, list+blank+---, and direct parse_top_headings tests", () => {
@@ -173,11 +173,14 @@ test("sync-rule.py R1, Finding 4 & N4: list-contained unclosed fences, closed li
       "python3",
       [
         "-I",
+        "-B",
         "-c",
         `
 import importlib.util, sys
+sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("sync_rule", sys.argv[1])
 mod = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = mod
 spec.loader.exec_module(mod)
 shapes = [
   b"## Independent reviews\\n- Step one:\\n  \`\`\`bash\\n  echo forgot\\n\\n## Deploy\\nNEVER.\\n\\n\`\`\`bash\\necho x\\n\`\`\`\\n",
@@ -280,12 +283,15 @@ test("sync-rule.py R7/R8/R9/R10/R13/R17/N1: symlinks, CRLF, diff preview, backup
       "python3",
       [
         "-I",
+        "-B",
         "-c",
         `
 import importlib.util, io, json, sys
 from contextlib import redirect_stdout
+sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("sync_rule", sys.argv[1])
 mod = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = mod
 spec.loader.exec_module(mod)
 orig_write = mod.atomic_write_bytes
 calls = [0]
@@ -384,9 +390,18 @@ test("check-review-family.mjs R2 & N3: exact PASS, unreadable/low score shapes, 
     `${passHeader}\n## Review score\n| Model | First | Final |\n| --- | --- | --- |\n| Claude Opus 5.6 | 4/10 | 4/10 |`,
     `${passHeader}\n## Review scores\n| Reviewer | First | Final |\n| --- | --- | --- |\n| Claude Opus 5.6 | 4/10 | 4/10 |`,
     `${passHeader}\n## Review score\n| Foo | Bar |\n| --- | --- |\n| Claude Opus 5.6 | 4/10 |`,
-    // Round 3 Finding 3: malformed FAIL lines on head commit must NOT be outvoted by a PASS line.
+    // Round 3 Finding 3 + Round 4 Finding 5: malformed FAIL/changes-requested lines on head commit must NOT be outvoted by PASS.
     `Security review: Claude Opus 5.6 on ${HEAD_SHA} — FAIL\n${passHeader}`,
     `Security review: Claude Opus 5.6 on ${HEAD_SHA} — 3 must-fix findings, FAIL\n${passHeader}`,
+    `Security review: Claude Opus 5.6 on ${HEAD_SHA} — failing\n${passHeader}`,
+    `Security review: Claude Opus 5.6 on ${HEAD_SHA} — not passing\n${passHeader}`,
+    `Security review: Claude Opus 5.6 on ${HEAD_SHA} — changes requested\n${passHeader}`,
+    // Round 4 Finding 3: subheading table, second Review score section, and pipe table without leading |.
+    `${passHeader}\n## Review score\n### Round 2\n| Reviewer | First | Final |\n| --- | --- | --- |\n| Claude Opus 5.6 | 4/10 | 4/10 |`,
+    `${passHeader}\n## Review score\n| Reviewer | First | Final |\n| --- | --- | --- |\n| Claude Opus 5.6 | 9/10 | 9/10 |\n\n## Review score\n| Reviewer | First | Final |\n| --- | --- | --- |\n| Claude Opus 5.6 | 4/10 | 4/10 |`,
+    `${passHeader}\n## Review score\nReviewer | First | Final\n--- | --- | ---\nClaude Opus 5.6 | 4/10 | 4/10`,
+    // Round 4 Finding 6: list followed directly by a heading then indented fence must still hide the fence.
+    `- item\n### Heading\n    ${passHeader}`,
     // List-indented code blocks hiding a review line must be ignored.
     `- Example:\n  \`\`\`md\n  ${passHeader}\n  \`\`\``,
     `- \`\`\`md\n  ${passHeader}\n  \`\`\``,
@@ -401,16 +416,17 @@ test("check-review-family.mjs R2 & N3: exact PASS, unreadable/low score shapes, 
     );
   }
 
-  // Positive control: PASS with Review scores + Model column + passing Final score.
+  // Positive controls: PASS with Review scores + Model column + Notes "none" (R4 #4) + "0 must-fix findings, PASS" beside PASS (R4 #5).
   assert.equal(
     evaluateReview({
       commits: [GEMINI_COMMIT],
       prBody: [
+        `Security review: Independent Claude Opus 5.6 high, on ${HEAD_SHA} — 0 must-fix findings, PASS`,
         `Security review: Independent Claude Opus 5.6 high, on ${HEAD_SHA} — 0 findings, PASS.`,
         "## Review scores",
-        "| Model | Final | First |",
-        "| --- | --- | --- |",
-        "| Claude Opus 5.6 | 9/10 | 8/10 |",
+        "| Model | Final | First | Notes |",
+        "| --- | --- | --- | --- |",
+        "| Claude Opus 5.6 | 9/10 | 8/10 | none |",
       ].join("\n"),
       config: EXAMPLE_CONFIG,
       headSha: HEAD_SHA,

@@ -33,7 +33,7 @@ const SECURITY_LINE_PREFIX = /^ {0,3}(?:[*_+-][ \t]*)*security[ \t]+review[ \t*_
 // Strict documented format: <reviewer>, on <40-char-sha> — <N> finding(s), PASS
 const SECURITY_LINE_STRUCT = /^(.+?)(?:,)?[ \t]+on[ \t]+([0-9a-f]{40})(?:[ \t]*(?:\u2014|\u2013|--|-)[ \t]*|[ \t]+)(\d+)[ \t]+findings?(?:[ \t]*[,;][ \t]*|[ \t]+)(.+)$/i;
 const EXACT_PASS_OUTCOME = /^PASS\.?$/i;
-const FAIL_SIGNAL = /\b(?:fail(?:s|ed)?|not[ \t]+pass|did[ \t]+not[ \t]+pass|no[ \t]+pass|reject(?:ed)?|blocked|withheld|must-fix)\b/i;
+const FAIL_SIGNAL = /\b(?:fail(?:s|ed|ing)?|not[ \t]+pass(?:ing)?|did[ \t]+not[ \t]+pass|no[ \t]+pass|reject(?:ed)?|changes[ \t]+requested|blocked|withheld)\b/i;
 const OUT_OF_USAGE_PREFIX = /^ {0,3}(?:[*_+`-][ \t]*)*outside[ \t]+reviewers[ \t]+out[ \t]+of[ \t]+usage[ \t*_`]*:[ \t]*(.+)$/i;
 const NOT_COMPLETED = /\b(?:pending|tbd|todo|skipped|unreachable|not[ \t]+run|did[ \t]+not[ \t]+run|no[ \t]+score|cancel+ed|timed[ \t]+out|waiting|fail(?:s|ed)?|blocked|unavailable|none|not[ \t]+reviewed|no[ \t]+review)\b/i;
 const SCORE_HEADER = /^(?:first|final|score|start|now|round[ \t]*\d+|r\d+)\b/i;
@@ -154,7 +154,12 @@ export function stripHiddenMarkdown(markdown) {
 
     if (inList) {
       if (quoteDepth > 0 || indent < listCol) {
-        if (quoteDepth > 0 || sawBlankInList || (indent <= 3 && /^(?:(`{3,})[^`]*$|(~{3,}).*$)/.test(trimmed))) {
+        if (
+          quoteDepth > 0 ||
+          sawBlankInList ||
+          /^ {0,3}#{1,6}(?:[ \t]|$)/.test(content) ||
+          (indent <= 3 && /^(?:(`{3,})[^`]*$|(~{3,}).*$)/.test(trimmed))
+        ) {
           inList = false;
           listCol = 0;
           sawBlankInList = false;
@@ -257,7 +262,11 @@ function extractSecurityLineReviewers(visibleBody, compiled, headSha) {
     const struct = clean.match(SECURITY_LINE_STRUCT);
     if (!struct) {
       const mentionsHead = headLower && (clean.toLowerCase().includes(headLower) || clean.toLowerCase().includes(headShort));
-      if (FAIL_SIGNAL.test(clean) && (!headLower || mentionsHead)) {
+      const isClearZeroPass =
+        /\b0\b[^,\n]*\bfindings?\b/i.test(clean) &&
+        /\bpass(?:ed)?\.?$/i.test(clean) &&
+        !FAIL_SIGNAL.test(clean);
+      if (!isClearZeroPass && ((headLower && mentionsHead) || (!headLower && FAIL_SIGNAL.test(clean)))) {
         hasFailedHeadVerdict = true;
       }
       rejected.push("Security review line must match 'Security review: <Model>, on <40-char-sha> — <n> findings, PASS'");
@@ -310,93 +319,108 @@ function parseScoreNumber(cell) {
 
 function extractSectionTables(visibleBody, headingPattern, compiled, minScore) {
   const lines = visibleBody.split(/\r?\n/);
-  const headingRegex = new RegExp(`^#{1,6}[ \\t]+${headingPattern}\\b`, "i");
-  const start = lines.findIndex((line) => line.length <= MAX_LINE_LEN && headingRegex.test(line.trim()));
-  if (start < 0) return { code: [], planOnly: [], badRows: [], tableProblems: [] };
-
-  let end = start + 1;
-  while (end < lines.length && !/^#{1,6}[ \t]+/.test(lines[end].trim())) end += 1;
-
-  const sectionIsPlan = isPlanOnly(lines[start]);
+  const headingRegex = new RegExp(`^(#{1,6})[ \\t]+${headingPattern}\\b`, "i");
   const code = [];
   const planOnly = [];
   const badRows = [];
   const tableProblems = [];
-  let inTable = false;
-  let sawValidHeader = false;
-  let modelCol = -1;
-  let scoreCols = [];
-  let finalScoreCol = -1;
 
-  for (let i = start + 1; i < end; i += 1) {
-    if (lines[i].length > MAX_LINE_LEN) continue;
-    const trimmed = lines[i].trim();
-    if (!trimmed.startsWith("|")) {
-      inTable = false;
-      sawValidHeader = false;
-      modelCol = -1;
-      scoreCols = [];
-      finalScoreCol = -1;
-      continue;
+  for (let start = 0; start < lines.length; start += 1) {
+    if (lines[start].length > MAX_LINE_LEN) continue;
+    const hMatch = lines[start].trim().match(headingRegex);
+    if (!hMatch) continue;
+    const sectionLevel = hMatch[1].length;
+
+    let end = start + 1;
+    while (end < lines.length) {
+      const nextHeading = lines[end].trim().match(/^(#{1,6})[ \t]+/);
+      if (nextHeading && nextHeading[1].length <= sectionLevel) break;
+      end += 1;
     }
-    if (/^\|[\s:|-]+\|?$/.test(trimmed)) continue;
 
-    const cells = trimmed
-      .replace(/^\||\|$/g, "")
-      .split("|")
-      .map((cell) => cell.replace(/[`*_]/g, "").trim());
+    const sectionIsPlan = isPlanOnly(lines[start]);
+    let inTable = false;
+    let sawValidHeader = false;
+    let modelCol = -1;
+    let scoreCols = [];
+    let finalScoreCol = -1;
 
-    if (!inTable) {
-      inTable = true;
-      if (/^(?:reviewer|member|who|name|model)$/i.test(cells[0] || "")) {
-        modelCol = cells.findIndex((cell, idx) => idx > 0 && /^model$/i.test(cell));
-        scoreCols = cells.map((cell, idx) => (SCORE_HEADER.test(cell) ? idx : -1)).filter((idx) => idx > 0);
-        const explicitFinal = cells.findIndex((cell, idx) => idx > 0 && /^final\b/i.test(cell));
-        finalScoreCol = explicitFinal > 0 ? explicitFinal : scoreCols.length ? scoreCols[scoreCols.length - 1] : -1;
-        if (finalScoreCol > 0) {
-          sawValidHeader = true;
-        } else {
-          tableProblems.push("review score table is missing a recognized score column (First, Final, Score, or Round N)");
+    for (let i = start + 1; i < end; i += 1) {
+      if (lines[i].length > MAX_LINE_LEN) continue;
+      const trimmed = lines[i].trim();
+      if (!trimmed.startsWith("|")) {
+        if (trimmed.includes("|")) {
+          tableProblems.push("review score table line contains '|' without a leading '|'");
         }
-      } else {
-        tableProblems.push(`review score table has unrecognized first column header '${cells[0] || ""}'`);
+        inTable = false;
+        sawValidHeader = false;
+        modelCol = -1;
+        scoreCols = [];
+        finalScoreCol = -1;
+        continue;
       }
-      continue;
+      if (/^\|[\s:|-]+\|?$/.test(trimmed)) continue;
+
+      const cells = trimmed
+        .replace(/^\||\|$/g, "")
+        .split("|")
+        .map((cell) => cell.replace(/[`*_]/g, "").trim());
+
+      if (!inTable) {
+        inTable = true;
+        if (/^(?:reviewer|member|who|name|model)$/i.test(cells[0] || "")) {
+          modelCol = cells.findIndex((cell, idx) => idx > 0 && /^model$/i.test(cell));
+          scoreCols = cells.map((cell, idx) => (SCORE_HEADER.test(cell) ? idx : -1)).filter((idx) => idx > 0);
+          const explicitFinal = cells.findIndex((cell, idx) => idx > 0 && /^final\b/i.test(cell));
+          finalScoreCol = explicitFinal > 0 ? explicitFinal : scoreCols.length ? scoreCols[scoreCols.length - 1] : -1;
+          if (finalScoreCol > 0) {
+            sawValidHeader = true;
+          } else {
+            tableProblems.push("review score table is missing a recognized score column (First, Final, Score, or Round N)");
+          }
+        } else {
+          tableProblems.push(`review score table has unrecognized first column header '${cells[0] || ""}'`);
+        }
+        continue;
+      }
+
+      if (!sawValidHeader || finalScoreCol < 0) continue;
+
+      const namedRaw = [cells[0], modelCol > 0 ? cells[modelCol] : ""].filter(Boolean).join(" ");
+      const rowIsPlan =
+        sectionIsPlan ||
+        isPlanOnly(namedRaw) ||
+        cells.slice(1).some((cell) => PLAN_CELL.test(cell) || PLAN_ONLY_EXPLICIT.test(cell));
+      const harnessWords = compiled.harnessEntries.filter((h) => h.regex.test(namedRaw)).map((h) => h.word);
+      const reviewer = preserveHarnessNotes(namedRaw, compiled);
+      if (!reviewer) continue;
+
+      const detectText = harnessWords.length ? `${reviewer} ${harnessWords.join(" ")}` : reviewer;
+
+      if (rowIsPlan) {
+        planOnly.push(reviewer);
+        continue;
+      }
+
+      const finalCell = cells[finalScoreCol] || "";
+      const finalScore = parseScoreNumber(finalCell);
+      // Inspect reviewer/model and Final score cells only so a Notes cell like "none" does not reject a passing row.
+      const checkedCells = [cells[0] || "", modelCol > 0 ? cells[modelCol] || "" : "", finalCell];
+      const hasNotCompleted = checkedCells.some((cell) => NOT_COMPLETED.test(cell));
+
+      if (hasNotCompleted || finalScore === null) {
+        badRows.push({ name: reviewer, detectText, detail: finalCell || "missing Final score" });
+        continue;
+      }
+
+      if (finalScore < minScore) {
+        badRows.push({ name: reviewer, detectText, detail: `${finalScore}/10 (< ${minScore}/10)` });
+        continue;
+      }
+
+      code.push({ name: reviewer, detectText, score: finalScore });
     }
-
-    if (!sawValidHeader || finalScoreCol < 0) continue;
-
-    const namedRaw = [cells[0], modelCol > 0 ? cells[modelCol] : ""].filter(Boolean).join(" ");
-    const rowIsPlan =
-      sectionIsPlan ||
-      isPlanOnly(namedRaw) ||
-      cells.slice(1).some((cell) => PLAN_CELL.test(cell) || PLAN_ONLY_EXPLICIT.test(cell));
-    const harnessWords = compiled.harnessEntries.filter((h) => h.regex.test(namedRaw)).map((h) => h.word);
-    const reviewer = preserveHarnessNotes(namedRaw, compiled);
-    if (!reviewer) continue;
-
-    const detectText = harnessWords.length ? `${reviewer} ${harnessWords.join(" ")}` : reviewer;
-
-    if (rowIsPlan) {
-      planOnly.push(reviewer);
-      continue;
-    }
-
-    const finalCell = cells[finalScoreCol] || "";
-    const finalScore = parseScoreNumber(finalCell);
-    const hasNotCompleted = cells.some((cell) => NOT_COMPLETED.test(cell));
-
-    if (hasNotCompleted || finalScore === null) {
-      badRows.push({ name: reviewer, detectText, detail: finalCell || "missing Final score" });
-      continue;
-    }
-
-    if (finalScore < minScore) {
-      badRows.push({ name: reviewer, detectText, detail: `${finalScore}/10 (< ${minScore}/10)` });
-      continue;
-    }
-
-    code.push({ name: reviewer, detectText, score: finalScore });
+    start = end - 1;
   }
   return { code, planOnly, badRows, tableProblems };
 }
