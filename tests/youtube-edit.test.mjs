@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -183,4 +183,261 @@ test("the 16:9 cut keeps sound and picture together through a split edit", { ski
   assert.ok(Math.abs(len("a:0") - 5.5) < 0.05, `sound is ${len("a:0")} s, expected 5.5`);
   const silence = spawnSync("ffmpeg", ["-i", out, "-af", "silencedetect=n=-40dB:d=0.05", "-f", "null", "-"], { encoding: "utf8" }).stderr;
   assert.doesNotMatch(silence, /silence_start/, "the cut put a silent gap into the voice");
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("probe_streams flags rate mismatches, audio-clock drift, VFR jitter, and URLs", { skip: !hasFfmpeg && "ffmpeg is not installed" }, () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "yt-probe-"));
+  const script = path.join(KIT, "scripts", "probe_streams.py");
+  try {
+    const cam30a = path.join(dir, "cam30a.mp4");
+    const cam30b = path.join(dir, "cam30b.mp4");
+    const cam2997 = path.join(dir, "cam2997.mp4");
+    const cam44k = path.join(dir, "cam44k.mp4");
+    const camVfr = path.join(dir, "cam_vfr.mp4");
+
+    const makeClip = (out, fps, sr) => execFileSync("ffmpeg", [
+      "-loglevel", "error",
+      "-f", "lavfi", "-i", `testsrc2=s=320x180:r=${fps}:d=2`,
+      "-f", "lavfi", "-i", `sine=frequency=440:sample_rate=${sr}:duration=2`,
+      "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", String(sr), out,
+    ]);
+    makeClip(cam30a, "30", 48000);
+    makeClip(cam30b, "30", 48000);
+    makeClip(cam2997, "30000/1001", 48000);
+    makeClip(cam44k, "30", 44100);
+    // Synthetic VFR clip: concatenate a 20 fps segment and a 40 fps segment with stream copy.
+    const seg20 = path.join(dir, "seg20.mp4");
+    const seg40 = path.join(dir, "seg40.mp4");
+    makeClip(seg20, "20", 48000);
+    makeClip(seg40, "40", 48000);
+    const concatList = path.join(dir, "concat.txt");
+    writeFileSync(concatList, `file '${seg20}'\nfile '${seg40}'\n`);
+    execFileSync("ffmpeg", [
+      "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", concatList, "-c", "copy", camVfr,
+    ]);
+
+    const ok = spawnSync("python3", ["-I", "-B", script, "--strict", "--scan-frames", "40", "--json", cam30a, cam30b], { encoding: "utf8" });
+    assert.equal(ok.status, 0, ok.stderr || ok.stdout);
+    assert.deepEqual(JSON.parse(ok.stdout).warnings, []);
+
+    const fpsMismatch = spawnSync("python3", ["-I", "-B", script, "--strict", "--json", cam30a, cam2997], { encoding: "utf8" });
+    assert.equal(fpsMismatch.status, 1);
+    assert.match(fpsMismatch.stdout, /mismatched video frame rates/i);
+
+    const srMismatch = spawnSync("python3", ["-I", "-B", script, "--strict", "--json", cam30a, cam44k], { encoding: "utf8" });
+    assert.equal(srMismatch.status, 1);
+    assert.match(srMismatch.stdout, /mismatched audio sample rates/i);
+
+    const vfrRes = spawnSync("python3", ["-I", "-B", script, "--strict", "--scan-frames", "40", "--json", camVfr], { encoding: "utf8" });
+    assert.equal(vfrRes.status, 1);
+    assert.match(vfrRes.stdout, /possible VFR/i);
+
+    const badUrl = spawnSync("python3", ["-I", "-B", script, "https://example.com/feed.mp4"], { encoding: "utf8" });
+    assert.equal(badUrl.status, 2);
+    assert.match(badUrl.stderr, /network URLs/i);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("sync_gate enforces hashes, multi-camera overlap, mouth motion, and lip-sync bounds", { skip: !hasFfmpeg && "ffmpeg is not installed" }, () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "yt-syncgate-"));
+  const script = path.join(KIT, "scripts", "sync_gate.py");
+  try {
+    const master = path.join(dir, "master.mp4");
+    const masterNtsc = path.join(dir, "master_2997.mp4");
+    // 4-second 30fps MP4: animated testsrc2 everywhere except bottom-right (160..320, 90..180) which is static gray.
+    const makeMaster = (out, fps) => execFileSync("ffmpeg", [
+      "-loglevel", "error",
+      "-f", "lavfi", "-i", `testsrc2=s=320x180:r=${fps}:d=4`,
+      "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=4",
+      "-vf", "drawbox=x=160:y=90:w=160:h=90:color=gray:t=fill",
+      "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", out,
+    ]);
+    makeMaster(master, "30");
+    makeMaster(masterNtsc, "30000/1001");
+
+    const planPath = path.join(dir, "plan.json");
+    const reviewPath = path.join(dir, "review.json");
+    const basePlan = {
+      fps: "30/1",
+      frames: 120,
+      caption_mode: "none",
+      captions: [],
+      chapter_mode: "none",
+      chapters: [],
+      speakers: ["Host", "Guest"],
+      turns: [["Host", 0, 90], ["Guest", 45, 120]],
+    };
+    writeFileSync(planPath, JSON.stringify(basePlan));
+
+    // 1. Inspection-only prints hashes and holds.
+    const inspect = spawnSync("python3", ["-I", "-B", script, master, planPath], { encoding: "utf8" });
+    assert.notEqual(inspect.status, 0);
+    const hashMatch = inspect.stdout.match(/render ([0-9a-f]{64}) plan ([0-9a-f]{64})/);
+    assert.ok(hashMatch, `expected render/plan hashes in stdout, got: ${inspect.stdout} ${inspect.stderr}`);
+    const [, renderHash, planHash] = hashMatch;
+
+    const validReview = () => ({
+      render: renderHash,
+      plan: planHash,
+      reviewer: "Test Editor",
+      timeline_checked: true,
+      shots: [
+        {
+          speaker: "Host", camera: "cam_host", kind: "live", watched: true,
+          start: 0, end: 90, mouth: [20, 10, 80, 60],
+          anchors: [[5, 0], [45, 0.5], [85, 0]],
+        },
+        {
+          speaker: "Guest", camera: "cam_guest", kind: "live", watched: true,
+          start: 45, end: 120, mouth: [20, 100, 80, 60],
+          anchors: [[50, -0.5], [82, 0], [115, 0.5]],
+        },
+      ],
+    });
+
+    const runGate = (rev, planObj = null, targetMaster = master) => {
+      if (planObj !== null) writeFileSync(planPath, JSON.stringify(planObj));
+      writeFileSync(reviewPath, JSON.stringify(rev));
+      return spawnSync("python3", ["-I", "-B", script, targetMaster, planPath, reviewPath], { encoding: "utf8" });
+    };
+
+    // 2. Valid multi-speaker overlap passes.
+    const pass = runGate(validReview());
+    assert.equal(pass.status, 0, pass.stderr || pass.stdout);
+    assert.match(pass.stdout, /^PASS:/m);
+
+    // 3. Out-of-sync anchor (> 1 frame) holds.
+    const badOffset = validReview();
+    badOffset.shots[1].anchors[1] = [82, 2];
+    assert.notEqual(runGate(badOffset).status, 0);
+
+    // 4. Drift > 1 frame across a turn (-1 to +1 = 2 frames) holds.
+    const badDrift = validReview();
+    badDrift.shots[0].anchors = [[5, -1], [45, 0], [85, 1]];
+    assert.notEqual(runGate(badDrift).status, 0);
+
+    // 5. Concurrent speakers reusing same camera holds.
+    const sameCam = validReview();
+    sameCam.shots[1].camera = "cam_host";
+    assert.notEqual(runGate(sameCam).status, 0);
+
+    // 6. Concurrent speakers with overlapping mouth rectangles holds.
+    const overlapBox = validReview();
+    overlapBox.shots[1].mouth = [40, 30, 80, 60];
+    assert.notEqual(runGate(overlapBox).status, 0);
+
+    // 7. Frozen mouth crop (static gray box in bottom-right) holds.
+    const frozen = validReview();
+    frozen.shots[1].mouth = [180, 100, 80, 60];
+    const frozenRes = runGate(frozen);
+    assert.notEqual(frozenRes.status, 0);
+    assert.match(frozenRes.stderr, /frozen/i);
+
+    // 8. Stale render hash holds.
+    const stale = validReview();
+    stale.render = "0".repeat(64);
+    assert.notEqual(runGate(stale).status, 0);
+
+    // 9. Boolean smuggled in numeric anchor field holds.
+    const boolSmuggle = validReview();
+    boolSmuggle.shots[0].anchors[0] = [5, true];
+    assert.notEqual(runGate(boolSmuggle).status, 0);
+
+    // 10. Uncovered gap in speaking turn holds.
+    const gap = validReview();
+    gap.shots[0].end = 80;
+    gap.shots[0].anchors = [[5, 0], [40, 0], [75, 0]];
+    assert.notEqual(runGate(gap).status, 0);
+
+    // 11. Non-integer 30000/1001 fps CFR master also passes cleanly.
+    const ntscPlanPath = path.join(dir, "plan_ntsc.json");
+    const ntscMeta = spawnSync("python3", ["-I", "-B", script, masterNtsc, planPath], { encoding: "utf8" });
+    const ntscFrames = JSON.parse(ntscMeta.stdout.splitlines ? ntscMeta.stdout : ntscMeta.stdout.split("\n")[0]).frames;
+    const ntscPlan = {
+      fps: "30000/1001",
+      frames: ntscFrames,
+      caption_mode: "none",
+      captions: [],
+      chapter_mode: "none",
+      chapters: [],
+      speakers: ["Host"],
+      turns: [["Host", 0, ntscFrames]],
+    };
+    writeFileSync(ntscPlanPath, JSON.stringify(ntscPlan));
+    const ntscInspect = spawnSync("python3", ["-I", "-B", script, masterNtsc, ntscPlanPath], { encoding: "utf8" });
+    const ntscHashes = ntscInspect.stdout.match(/render ([0-9a-f]{64}) plan ([0-9a-f]{64})/);
+    assert.ok(ntscHashes);
+    const ntscReview = {
+      render: ntscHashes[1],
+      plan: ntscHashes[2],
+      reviewer: "Test Editor",
+      timeline_checked: true,
+      shots: [{
+        speaker: "Host", camera: "cam_host", kind: "live", watched: true,
+        start: 0, end: ntscFrames, mouth: [20, 10, 80, 60],
+        anchors: [[5, 0], [Math.floor(ntscFrames / 2), 0], [ntscFrames - 5, 0]],
+      }],
+    };
+    const ntscReviewPath = path.join(dir, "review_ntsc.json");
+    writeFileSync(ntscReviewPath, JSON.stringify(ntscReview));
+    const ntscPass = spawnSync("python3", ["-I", "-B", script, masterNtsc, ntscPlanPath, ntscReviewPath], { encoding: "utf8" });
+    assert.equal(ntscPass.status, 0, ntscPass.stderr || ntscPass.stdout);
+
+    // 12. Network URL rejected.
+    const badUrl = spawnSync("python3", ["-I", "-B", script, "https://example.com/m.mp4", planPath], { encoding: "utf8" });
+    assert.notEqual(badUrl.status, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("lipsync_check estimates signed lag cleanly and rejects bad inputs", () => {
+  const script = path.join(KIT, "scripts", "lipsync_check.py");
+  const probe = `
+import importlib.util, json, math, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("lipsync_check", ${JSON.stringify(script)})
+mod = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = mod
+spec.loader.exec_module(mod)
+
+fps = 25.0
+n = 250  # 10 seconds
+# Speech-like syllable bursts (non-periodic mix of frequencies so lag is unique)
+def env_at(t):
+    return 1.0 + 0.8 * math.sin(2 * math.pi * 2.1 * t) + 0.6 * math.sin(2 * math.pi * 3.7 * t + 0.7) + 0.4 * math.sin(2 * math.pi * 1.3 * t + 1.9)
+
+audio = [math.exp(env_at(i / fps)) for i in range(n)]
+mouth_sync = [env_at(i / fps) for i in range(n)]
+mouth_late = [env_at((i - 3) / fps) for i in range(n)]    # +120ms late picture
+mouth_early = [env_at((i + 4) / fps) for i in range(n)]   # -160ms early picture
+mouth_occluded = [float("nan") if i % 3 != 0 else env_at(i / fps) for i in range(n)]
+
+print(json.dumps({
+    "sync": mod.estimate_lag(mouth_sync, audio, fps=fps),
+    "late": mod.estimate_lag(mouth_late, audio, fps=fps),
+    "early": mod.estimate_lag(mouth_early, audio, fps=fps),
+    "occluded": mod.estimate_lag(mouth_occluded, audio, fps=fps),
+}))
+`;
+  const out = JSON.parse(execFileSync("python3", ["-I", "-B", "-c", probe], { encoding: "utf8" }));
+  assert.equal(out.sync.confidence, "ok");
+  assert.ok(Math.abs(out.sync.lag_ms) <= 10, `expected ~0ms, got ${out.sync.lag_ms}`);
+  assert.equal(out.late.confidence, "ok");
+  assert.ok(Math.abs(out.late.lag_ms - 120) <= 20, `expected ~+120ms, got ${out.late.lag_ms}`);
+  assert.equal(out.early.confidence, "ok");
+  assert.ok(Math.abs(out.early.lag_ms + 160) <= 20, `expected ~-160ms, got ${out.early.lag_ms}`);
+  assert.equal(out.occluded, null);
+
+  // CLI guards reject URLs, malformed/zero crops, and negative times.
+  const badUrl = spawnSync("python3", ["-I", "-B", script, "https://example.com/v.mp4", "--times", "0"], { encoding: "utf8" });
+  assert.equal(badUrl.status, 2);
+  const badCrop = spawnSync("python3", ["-I", "-B", script, script, "--times", "0", "--crop", "0:100:0:0"], { encoding: "utf8" });
+  assert.equal(badCrop.status, 2);
+  const badTime = spawnSync("python3", ["-I", "-B", script, script, "--times", "-5"], { encoding: "utf8" });
+  assert.equal(badTime.status, 2);
+  assert.equal(existsSync(path.join(KIT, "scripts", "__pycache__")), false, "tests must never create __pycache__");
 });

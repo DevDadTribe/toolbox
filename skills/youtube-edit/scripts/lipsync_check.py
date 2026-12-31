@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""Optional local lip-sync second opinion: correlates mouth opening against speech level.
+
+Positive lag (ms) means the picture is LATE (lips move after the sound).
+Uses local ffmpeg + numpy + mediapipe with the local face_landmarker.task model
+already installed by ghost-editor. Never uploads or downloads anything.
+
+Treat output as supporting evidence only: a flat peak, low face visibility, occlusion,
+or overlapping speech cannot prove sync. Always confirm by watching and stepping frames.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+DEFAULT_MODEL = Path.home() / ".agents/skills/ghost-editor/library/models/face_landmarker.task"
+CROP_RE = re.compile(r"^\d+:\d+:\d+:\d+$")
+
+
+def estimate_lag(
+    mouth_open: list[float],
+    audio_env: list[float],
+    fps: float = 25.0,
+    max_lag_sec: float = 1.0,
+) -> dict | None:
+    """Estimate signed lag (ms, + = picture late) between mouth opening and audio level.
+
+    Pure-Python + optional-math implementation so correlation tests run anywhere without
+    requiring MediaPipe or NumPy. Returns None if fewer than half the frames have valid face data.
+    """
+    n = min(len(mouth_open), len(audio_env))
+    if n < 5 or fps <= 0:
+        return None
+
+    valid_vals = [float(v) for v in mouth_open[:n] if math.isfinite(float(v))]
+    visibility = len(valid_vals) / n
+    if visibility < 0.5:
+        return None
+
+    sorted_valid = sorted(valid_vals)
+    median_open = sorted_valid[len(sorted_valid) // 2]
+    o_raw = [median_open if not math.isfinite(float(v)) else float(v) for v in mouth_open[:n]]
+    e_raw = [math.log(max(float(v) if math.isfinite(float(v)) else 0.0, 1e-6)) for v in audio_env[:n]]
+
+    def highpass_norm(series: list[float]) -> list[float]:
+        win = max(3, int(round(fps * 1.2)))
+        half = win // 2
+        hp: list[float] = []
+        for idx in range(n):
+            lo = max(0, idx - half)
+            hi = min(n, idx + half + 1)
+            avg = sum(series[lo:hi]) / (hi - lo)
+            hp.append(series[idx] - avg)
+        mean = sum(hp) / n
+        var = sum((x - mean) ** 2 for x in hp) / n
+        std = math.sqrt(var) + 1e-9
+        return [(x - mean) / std for x in hp]
+
+    o = highpass_norm(o_raw)
+    e = highpass_norm(e_raw)
+
+    max_shift = min(int(round(fps * max_lag_sec)), max(1, n // 3))
+    corrs: list[float] = []
+    for k in range(-max_shift, max_shift + 1):
+        if k >= 0:
+            span = n - k
+            val = sum(o[i + k] * e[i] for i in range(span)) / span
+        else:
+            span = n + k
+            val = sum(o[i] * e[i - k] for i in range(span)) / span
+        corrs.append(val)
+
+    best_idx = max(range(len(corrs)), key=lambda idx: corrs[idx])
+    peak = corrs[best_idx]
+    k_est = float(best_idx - max_shift)
+    boundary_peak = best_idx == 0 or best_idx == len(corrs) - 1
+    if not boundary_peak:
+        a, b, c = corrs[best_idx - 1], corrs[best_idx], corrs[best_idx + 1]
+        denom = a - 2.0 * b + c
+        if abs(denom) > 1e-12:
+            k_est += 0.5 * (a - c) / denom
+
+    lag_ms = round(k_est * 1000.0 / fps)
+    confident = visibility >= 0.7 and peak >= 0.15 and not boundary_peak
+    return {
+        "lag_ms": lag_ms,
+        "peak_corr": round(peak, 3),
+        "visibility": round(visibility, 2),
+        "boundary_peak": boundary_peak,
+        "confidence": "ok" if confident else "low",
+    }
+
+
+def measure_window(
+    video_path: Path,
+    start_sec: float,
+    duration_sec: float,
+    fps: int,
+    crop: str | None,
+    model_path: Path,
+    max_lag_sec: float,
+) -> dict | None:
+    try:
+        import numpy as np
+        import mediapipe as mp
+        from mediapipe.tasks.python import BaseOptions, vision
+    except ImportError as err:
+        raise RuntimeError(
+            "lipsync_check.py needs numpy and mediapipe from the local media environment "
+            "(for example ~/.venvs/media/bin/python)"
+        ) from err
+
+    if not model_path.is_file():
+        raise RuntimeError(f"local face_landmarker.task model not found at {model_path}")
+
+    resolved = str(video_path.resolve())
+    w, h = 640, 360
+    vf = (f"crop={crop}," if crop else "") + f"fps={fps},scale={w}:{h}"
+    raw_v = subprocess.check_output(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-nostdin",
+            "-protocol_whitelist",
+            "file",
+            "-ss",
+            str(start_sec),
+            "-t",
+            str(duration_sec),
+            "-i",
+            resolved,
+            "-vf",
+            vf,
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "-",
+        ]
+    )
+    frames = np.frombuffer(raw_v, np.uint8).reshape(-1, h, w, 3)
+
+    raw_a = subprocess.check_output(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-nostdin",
+            "-protocol_whitelist",
+            "file",
+            "-ss",
+            str(start_sec),
+            "-t",
+            str(duration_sec),
+            "-i",
+            resolved,
+            "-ac",
+            "1",
+            "-ar",
+            "16000",
+            "-f",
+            "s16le",
+            "-",
+        ]
+    )
+    samples = np.frombuffer(raw_a, np.int16).astype(np.float32)
+    hop = 16000 // fps
+    n = min(len(frames), len(samples) // hop)
+    if n < 5:
+        return None
+
+    audio_env = [float(np.sqrt(np.mean(samples[i * hop : (i + 1) * hop] ** 2) + 1.0)) for i in range(n)]
+    mouth_open: list[float] = []
+    with vision.FaceLandmarker.create_from_options(
+        vision.FaceLandmarkerOptions(
+            base_options=BaseOptions(model_asset_path=str(model_path)),
+            running_mode=vision.RunningMode.VIDEO,
+            num_faces=1,
+        )
+    ) as landmarker:
+        for i in range(n):
+            img = mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(frames[i]))
+            res = landmarker.detect_for_video(img, int(i * 1000 / fps))
+            if res.face_landmarks:
+                lm = res.face_landmarks[0]
+                mouth_open.append(abs(lm[14].y - lm[13].y) / (abs(lm[152].y - lm[10].y) + 1e-6))
+            else:
+                mouth_open.append(float("nan"))
+
+    return estimate_lag(mouth_open, audio_env, fps=float(fps), max_lag_sec=max_lag_sec)
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("video", type=Path, help="Local video file to inspect.")
+    parser.add_argument("--times", required=True, help="Comma-separated start times in seconds (e.g. 15,75,150).")
+    parser.add_argument("--window", type=float, default=30.0, help="Window duration in seconds (default: 30).")
+    parser.add_argument("--crop", help="Single-speaker crop rectangle W:H:X:Y.")
+    parser.add_argument("--fps", type=int, default=25, help="Analysis frame rate (default: 25).")
+    parser.add_argument("--max-lag", type=float, default=1.0, help="Max lag search window in seconds (default: 1.0).")
+    parser.add_argument("--model", type=Path, default=DEFAULT_MODEL, help="Path to local face_landmarker.task.")
+    parser.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON summary.")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(sys.argv[1:] if argv is None else argv)
+    if "://" in str(args.video) or not args.video.is_file():
+        print(f"Error: local video file not found: {args.video}", file=sys.stderr)
+        return 2
+    if args.crop:
+        if not CROP_RE.match(args.crop):
+            print(f"Error: --crop must match W:H:X:Y (digits only), got: {args.crop}", file=sys.stderr)
+            return 2
+        cw, ch, _, _ = (int(part) for part in args.crop.split(":"))
+        if cw <= 0 or ch <= 0:
+            print(f"Error: --crop width and height must be positive, got: {args.crop}", file=sys.stderr)
+            return 2
+    if not math.isfinite(args.window) or args.window <= 0 or not (1 <= args.fps <= 16000) or not math.isfinite(args.max_lag) or args.max_lag <= 0:
+        print("Error: --window and --max-lag must be positive finite numbers, and --fps must be between 1 and 16000.", file=sys.stderr)
+        return 2
+
+    starts = [float(t.strip()) for t in args.times.split(",") if t.strip()]
+    if not starts or any(not math.isfinite(t) or t < 0 for t in starts):
+        print("Error: --times must contain non-negative finite timestamps.", file=sys.stderr)
+        return 2
+
+    results = []
+    for t in starts:
+        res = measure_window(args.video, t, args.window, args.fps, args.crop, args.model.expanduser(), args.max_lag)
+        results.append({"start_sec": t, "result": res})
+
+    if args.as_json:
+        print(json.dumps({"video": str(args.video), "window_sec": args.window, "measurements": results}, indent=2))
+    else:
+        for row in results:
+            r = row["result"]
+            if r is None:
+                print(f"{row['start_sec']:8.1f}s  unreadable (low visibility or too short)")
+            else:
+                print(
+                    f"{row['start_sec']:8.1f}s  lag={r['lag_ms']:+d}ms  corr={r['peak_corr']:.3f}  "
+                    f"vis={r['visibility']:.2f}  confidence={r['confidence']}"
+                )
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (ValueError, RuntimeError, OSError, subprocess.CalledProcessError) as err:
+        print(f"Error: {err}", file=sys.stderr)
+        sys.exit(2)
