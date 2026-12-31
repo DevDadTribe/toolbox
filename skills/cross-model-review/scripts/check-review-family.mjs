@@ -4,8 +4,9 @@
  *
  * Compares model families from commit Co-Authored-By trailers against named code
  * reviewers in a pull request description. Refuses same-family reviews, stale commit
- * reviews, failed/pending reviews, low scores, unnamed reviewers, missing commit
- * trailers, plan-only reviews, and text hidden in markdown fences or HTML comments.
+ * reviews, failed/pending reviews, low or unreadable scores, unnamed reviewers,
+ * missing commit trailers, plan-only reviews, and text hidden in markdown fences or
+ * HTML comments.
  *
  * Note: because a PR author writes both commit trailers and the PR body, this gate
  * checks an attestation/claim, not cryptographic proof that a review ran. Pair it
@@ -32,10 +33,11 @@ const SECURITY_LINE_PREFIX = /^ {0,3}(?:[*_+-][ \t]*)*security[ \t]+review[ \t*_
 // Strict documented format: <reviewer>, on <40-char-sha> — <N> finding(s), PASS
 const SECURITY_LINE_STRUCT = /^(.+?)(?:,)?[ \t]+on[ \t]+([0-9a-f]{40})(?:[ \t]*(?:\u2014|\u2013|--|-)[ \t]*|[ \t]+)(\d+)[ \t]+findings?(?:[ \t]*[,;][ \t]*|[ \t]+)(.+)$/i;
 const EXACT_PASS_OUTCOME = /^PASS\.?$/i;
+const FAIL_SIGNAL = /\b(?:fail(?:s|ed)?|not[ \t]+pass|did[ \t]+not[ \t]+pass|no[ \t]+pass|reject(?:ed)?|blocked|withheld|must-fix)\b/i;
 const OUT_OF_USAGE_PREFIX = /^ {0,3}(?:[*_+`-][ \t]*)*outside[ \t]+reviewers[ \t]+out[ \t]+of[ \t]+usage[ \t*_`]*:[ \t]*(.+)$/i;
-const NOT_COMPLETED = /\b(?:pending|tbd|todo|skipped|unreachable|not[ \t]+run|did[ \t]+not[ \t]+run|no[ \t]+score|cancel+ed|timed[ \t]+out|waiting|fail(?:ed)?|blocked|unavailable|none|not[ \t]+reviewed|no[ \t]+review)\b/i;
+const NOT_COMPLETED = /\b(?:pending|tbd|todo|skipped|unreachable|not[ \t]+run|did[ \t]+not[ \t]+run|no[ \t]+score|cancel+ed|timed[ \t]+out|waiting|fail(?:s|ed)?|blocked|unavailable|none|not[ \t]+reviewed|no[ \t]+review)\b/i;
 const SCORE_HEADER = /^(?:first|final|score|start|now|round[ \t]*\d+|r\d+)\b/i;
-const SCORE_VALUE = /^(10(?:\.0)?|[0-9](?:\.\d)?)\/10$/;
+const SCORE_VALUE = /^(10(?:\.0+)?|[0-9](?:\.\d+)?)\/10$/;
 const PLAN_ONLY_EXPLICIT = /\bplan[\s-]+only\b|\bonly[ \t]+(?:the[ \t]+)?plan\b|\bno[ \t]+code\b/i;
 const PLAN_CELL = /^plan(?:[ \t]+(?:review|council|round|r\d+|v\d+))?$/i;
 const CODE_DEFERRED = /\b(?:before|prior[ \t]+to|without|no)[ \t]+(?:the[ \t]+)?(?:code|diff|implementation)\b|\b(?:code|diff|implementation)[ \t]+(?:comes[ \t]+)?(?:later|next|pending)\b/gi;
@@ -106,12 +108,22 @@ function leadingCols(text) {
   return cols;
 }
 
+function textWidth(text) {
+  let cols = 0;
+  for (const ch of text) {
+    if (ch === "\t") cols += 4 - (cols % 4);
+    else cols += 1;
+  }
+  return cols;
+}
+
 export function stripHiddenMarkdown(markdown) {
   const withoutComments = String(markdown || "").replace(/<!--[\s\S]*?(?:-->|$)/g, "");
   const kept = [];
   let activeFence = null; // { char, length, depth, minIndent, inList }
   let inList = false;
   let listCol = 0;
+  let sawBlankInList = false;
 
   for (const rawLine of withoutComments.split(/\r?\n/)) {
     const quotePrefix = rawLine.match(/^(?: {0,3}>[ \t]?)*/)[0];
@@ -135,16 +147,27 @@ export function stripHiddenMarkdown(markdown) {
     }
 
     if (!trimmed) {
-      inList = false;
-      listCol = 0;
+      if (inList) sawBlankInList = true;
       kept.push(rawLine);
       continue;
+    }
+
+    if (inList) {
+      if (quoteDepth > 0 || indent < listCol) {
+        if (quoteDepth > 0 || sawBlankInList || (indent <= 3 && /^(?:(`{3,})[^`]*$|(~{3,}).*$)/.test(trimmed))) {
+          inList = false;
+          listCol = 0;
+          sawBlankInList = false;
+        }
+      } else {
+        sawBlankInList = false;
+      }
     }
 
     // List item line (may also open a fenced code block directly, e.g. `- ```md`).
     const listMatch = content.match(/^([ \t]{0,3})(?:[-+*]|\d{1,9}[.)])([ \t]+|$)/);
     if (listMatch) {
-      const markerCol = leadingCols(content.slice(0, listMatch[0].length));
+      const markerCol = textWidth(content.slice(0, listMatch[0].length));
       const after = content.slice(listMatch[0].length);
       const afterIndent = leadingCols(after);
       const afterTrim = after.trimStart();
@@ -155,18 +178,15 @@ export function stripHiddenMarkdown(markdown) {
           activeFence = { char: mark[0], length: mark.length, depth: quoteDepth, minIndent: markerCol, inList: true };
           inList = true;
           listCol = markerCol;
+          sawBlankInList = false;
           continue;
         }
       }
       inList = true;
       listCol = markerCol;
+      sawBlankInList = false;
       kept.push(rawLine);
       continue;
-    }
-
-    if (inList && (quoteDepth > 0 || indent < listCol)) {
-      inList = false;
-      listCol = 0;
     }
 
     const baseCol = inList ? listCol : 0;
@@ -225,6 +245,8 @@ function extractSecurityLineReviewers(visibleBody, compiled, headSha) {
   const planOnly = [];
   const rejected = [];
   let hasFailedHeadVerdict = false;
+  const headLower = headSha ? headSha.toLowerCase() : null;
+  const headShort = headLower ? headLower.slice(0, 7) : null;
 
   for (const rawLine of visibleBody.split(/\r?\n/)) {
     if (rawLine.length > MAX_LINE_LEN) continue;
@@ -234,6 +256,10 @@ function extractSecurityLineReviewers(visibleBody, compiled, headSha) {
     const clean = prefixMatch[1].replace(/[`*_]/g, "").replace(/[ \t]+/g, " ").trim();
     const struct = clean.match(SECURITY_LINE_STRUCT);
     if (!struct) {
+      const mentionsHead = headLower && (clean.toLowerCase().includes(headLower) || clean.toLowerCase().includes(headShort));
+      if (FAIL_SIGNAL.test(clean) && (!headLower || mentionsHead)) {
+        hasFailedHeadVerdict = true;
+      }
       rejected.push("Security review line must match 'Security review: <Model>, on <40-char-sha> — <n> findings, PASS'");
       continue;
     }
@@ -241,10 +267,10 @@ function extractSecurityLineReviewers(visibleBody, compiled, headSha) {
     const reviewerRaw = struct[1].trim();
     const reviewedSha = struct[2].toLowerCase();
     const outcome = struct[4].trim();
-    const matchesTargetSha = !headSha || reviewedSha === headSha.toLowerCase();
+    const matchesTargetSha = !headLower || reviewedSha === headLower;
 
-    if (headSha && !matchesTargetSha) {
-      rejected.push(`Security review covers commit ${reviewedSha.slice(0, 10)}, not PR head ${headSha.slice(0, 10)}`);
+    if (headLower && !matchesTargetSha) {
+      rejected.push(`Security review covers commit ${reviewedSha.slice(0, 10)}, not PR head ${headLower.slice(0, 10)}`);
       continue;
     }
 
@@ -282,11 +308,11 @@ function parseScoreNumber(cell) {
   return match ? Number(match[1]) : null;
 }
 
-function extractSectionTables(visibleBody, headingTitle, compiled, minScore) {
+function extractSectionTables(visibleBody, headingPattern, compiled, minScore) {
   const lines = visibleBody.split(/\r?\n/);
-  const headingRegex = new RegExp(`^#{1,6}[ \\t]+${headingTitle}\\b`, "i");
+  const headingRegex = new RegExp(`^#{1,6}[ \\t]+${headingPattern}\\b`, "i");
   const start = lines.findIndex((line) => line.length <= MAX_LINE_LEN && headingRegex.test(line.trim()));
-  if (start < 0) return { code: [], planOnly: [], lowOrFailed: [] };
+  if (start < 0) return { code: [], planOnly: [], badRows: [], tableProblems: [] };
 
   let end = start + 1;
   while (end < lines.length && !/^#{1,6}[ \t]+/.test(lines[end].trim())) end += 1;
@@ -294,7 +320,10 @@ function extractSectionTables(visibleBody, headingTitle, compiled, minScore) {
   const sectionIsPlan = isPlanOnly(lines[start]);
   const code = [];
   const planOnly = [];
-  const lowOrFailed = [];
+  const badRows = [];
+  const tableProblems = [];
+  let inTable = false;
+  let sawValidHeader = false;
   let modelCol = -1;
   let scoreCols = [];
   let finalScoreCol = -1;
@@ -303,6 +332,8 @@ function extractSectionTables(visibleBody, headingTitle, compiled, minScore) {
     if (lines[i].length > MAX_LINE_LEN) continue;
     const trimmed = lines[i].trim();
     if (!trimmed.startsWith("|")) {
+      inTable = false;
+      sawValidHeader = false;
       modelCol = -1;
       scoreCols = [];
       finalScoreCol = -1;
@@ -315,15 +346,25 @@ function extractSectionTables(visibleBody, headingTitle, compiled, minScore) {
       .split("|")
       .map((cell) => cell.replace(/[`*_]/g, "").trim());
 
-    if (/^(?:reviewer|member|who|name)$/i.test(cells[0] || "")) {
-      modelCol = cells.findIndex((cell) => /^model$/i.test(cell));
-      scoreCols = cells.map((cell, idx) => (SCORE_HEADER.test(cell) ? idx : -1)).filter((idx) => idx > 0);
-      const explicitFinal = cells.findIndex((cell, idx) => idx > 0 && /^final\b/i.test(cell));
-      finalScoreCol = explicitFinal > 0 ? explicitFinal : scoreCols.length ? scoreCols[scoreCols.length - 1] : -1;
+    if (!inTable) {
+      inTable = true;
+      if (/^(?:reviewer|member|who|name|model)$/i.test(cells[0] || "")) {
+        modelCol = cells.findIndex((cell, idx) => idx > 0 && /^model$/i.test(cell));
+        scoreCols = cells.map((cell, idx) => (SCORE_HEADER.test(cell) ? idx : -1)).filter((idx) => idx > 0);
+        const explicitFinal = cells.findIndex((cell, idx) => idx > 0 && /^final\b/i.test(cell));
+        finalScoreCol = explicitFinal > 0 ? explicitFinal : scoreCols.length ? scoreCols[scoreCols.length - 1] : -1;
+        if (finalScoreCol > 0) {
+          sawValidHeader = true;
+        } else {
+          tableProblems.push("review score table is missing a recognized score column (First, Final, Score, or Round N)");
+        }
+      } else {
+        tableProblems.push(`review score table has unrecognized first column header '${cells[0] || ""}'`);
+      }
       continue;
     }
 
-    if (finalScoreCol < 0) continue;
+    if (!sawValidHeader || finalScoreCol < 0) continue;
 
     const namedRaw = [cells[0], modelCol > 0 ? cells[modelCol] : ""].filter(Boolean).join(" ");
     const rowIsPlan =
@@ -346,20 +387,18 @@ function extractSectionTables(visibleBody, headingTitle, compiled, minScore) {
     const hasNotCompleted = cells.some((cell) => NOT_COMPLETED.test(cell));
 
     if (hasNotCompleted || finalScore === null) {
-      if ((finalScore !== null && finalScore < minScore) || cells.some((cell) => /\bfail(?:ed)?\b/i.test(cell))) {
-        lowOrFailed.push({ name: reviewer, detectText, score: finalScore ?? 0 });
-      }
+      badRows.push({ name: reviewer, detectText, detail: finalCell || "missing Final score" });
       continue;
     }
 
     if (finalScore < minScore) {
-      lowOrFailed.push({ name: reviewer, detectText, score: finalScore });
+      badRows.push({ name: reviewer, detectText, detail: `${finalScore}/10 (< ${minScore}/10)` });
       continue;
     }
 
     code.push({ name: reviewer, detectText, score: finalScore });
   }
-  return { code, planOnly, lowOrFailed };
+  return { code, planOnly, badRows, tableProblems };
 }
 
 function checkOutOfUsageFallback(
@@ -613,11 +652,12 @@ export function evaluateReview({
 
   const visibleBody = stripHiddenMarkdown(prBody);
   const security = extractSecurityLineReviewers(visibleBody, compiled, headSha);
-  const scoreTable = extractSectionTables(visibleBody, "review score", compiled, effectiveMinScore);
-  const councilTable = extractSectionTables(visibleBody, "council review", compiled, effectiveMinScore);
+  const scoreTable = extractSectionTables(visibleBody, "review[ \\t]+scores?", compiled, effectiveMinScore);
+  const councilTable = extractSectionTables(visibleBody, "council[ \\t]+reviews?", compiled, effectiveMinScore);
 
   const scoredReviewers = [...scoreTable.code, ...councilTable.code];
-  const lowScoreRows = [...scoreTable.lowOrFailed, ...councilTable.lowOrFailed];
+  const badScoreRows = [...scoreTable.badRows, ...councilTable.badRows];
+  const tableProblems = [...scoreTable.tableProblems, ...councilTable.tableProblems];
   const planOnlyReviewers = [...security.planOnly, ...scoreTable.planOnly, ...councilTable.planOnly];
 
   // Mixed verdicts: any failing Security review line on the reviewed commit refuses the PR.
@@ -625,6 +665,16 @@ export function evaluateReview({
     return {
       ok: false,
       reason: `REFUSED: PR contains a non-passing Security review verdict (${security.rejected.join("; ")}).`,
+      authorFamilies: [...authorFamilies],
+      reviewers: [],
+    };
+  }
+
+  // Unrecognized review score table header must be refused rather than silently ignored.
+  if (tableProblems.length > 0) {
+    return {
+      ok: false,
+      reason: `REFUSED: ${tableProblems.join("; ")}.`,
       authorFamilies: [...authorFamilies],
       reviewers: [],
     };
@@ -644,9 +694,12 @@ export function evaluateReview({
     };
   }
 
-  const lowScoreFamilies = new Set();
-  for (const row of lowScoreRows) {
-    for (const fam of detectFamilies(row.detectText, compiled)) lowScoreFamilies.add(fam);
+  const badScoreFamilies = new Set();
+  let hasUnnamedBadRow = false;
+  for (const row of badScoreRows) {
+    const fams = detectFamilies(row.detectText, compiled);
+    if (fams.size === 0) hasUnnamedBadRow = true;
+    for (const fam of fams) badScoreFamilies.add(fam);
   }
 
   const primaryPool = headSha ? security.code : [...security.code, ...scoredReviewers];
@@ -659,7 +712,8 @@ export function evaluateReview({
     (item) =>
       item.families.length > 0 &&
       item.families.every((fam) => !authorFamilies.has(fam)) &&
-      !item.families.some((fam) => lowScoreFamilies.has(fam)),
+      !hasUnnamedBadRow &&
+      !item.families.some((fam) => badScoreFamilies.has(fam)),
   );
   if (independent) {
     return {
@@ -670,11 +724,11 @@ export function evaluateReview({
     };
   }
 
-  if (lowScoreRows.length > 0) {
-    const lowList = lowScoreRows.map((r) => `${r.name} (${r.score}/10)`).join(", ");
+  if (badScoreRows.length > 0) {
+    const lowList = badScoreRows.map((r) => `${r.name} (${r.detail})`).join(", ");
     return {
       ok: false,
-      reason: `REFUSED: reviewer score is below minimum ${effectiveMinScore}/10: ${lowList}.`,
+      reason: `REFUSED: review table has a failing, unreadable, or below-minimum (${effectiveMinScore}/10) Final score: ${lowList}.`,
       authorFamilies: [...authorFamilies],
       reviewers: resolved,
     };
