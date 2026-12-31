@@ -1,0 +1,43 @@
+{
+  "families": {
+    "anthropic": {
+      "patterns": [
+        "claude",
+        "opus",
+        "sonnet",
+        "haiku",
+        "anthropic"
+      ]
+    },
+    "openai": {
+      "patterns": [
+        "codex",
+        "gpt[-\\w.]*",
+        "openai",
+        "astra"
+      ]
+    },
+    "google": {
+      "patterns": [
+        "gemini",
+        "neon",
+        "google",
+        "antigravity"
+      ]
+    },
+    "xai": {
+      "patterns": [
+        "grok",
+        "xai"
+      ]
+    }
+  },
+  "harness_family": {
+    "antigravity": "google"
+  },
+  "ignore_authors": [
+    "dependabot",
+    "github-actions",
+    "renovate"
+  ]
+}
