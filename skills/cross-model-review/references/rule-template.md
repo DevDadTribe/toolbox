@@ -5,9 +5,10 @@ family wrote the commits on the branch. Pick one fresh reviewer from another fam
 
 | Wrote the change | Reviewer |
 | --- | --- |
-| Google (Gemini) | Anthropic (Claude) high |
+| Google (Gemini) | Anthropic (Claude) high or OpenAI (Codex) high |
 | Anthropic (Claude) | Google (Gemini) high or OpenAI (Codex) high |
 | OpenAI (Codex) | Google (Gemini) high or Anthropic (Claude) high |
+| xAI (Grok) | Anthropic (Claude) high, Google (Gemini) high, or OpenAI (Codex) high |
 
 - **Two model families wrote it** (a chat moved between models): pick a third family that wrote
   none of the commits. If no third family has usage, use the model other than the one that finished
@@ -24,6 +25,6 @@ family wrote the commits on the branch. Pick one fresh reviewer from another fam
   user asks for a council.
 - **Honest attribution:** every commit names the model that wrote it, for example
   `Co-Authored-By: Gemini 4 Neon <noreply@google.com>`. Every PR names the real reviewer and full
-  reviewed commit:
-  `Security review: Independent <model>, on <40-char-sha> — <n> findings, <outcome>`.
+  40-character reviewed commit SHA:
+  `Security review: Independent <model>, on <40-char-sha> — <n> findings, PASS`.
 - Keep the project's other checks and formats in place. Never bypass a check.

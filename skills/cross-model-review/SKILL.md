@@ -41,6 +41,7 @@ the commits on the branch. Pick one fresh reviewer from another family:
 | Google (Gemini) | Anthropic (Claude) or OpenAI (Codex) |
 | Anthropic (Claude) | Google (Gemini) or OpenAI (Codex) |
 | OpenAI (Codex) | Google (Gemini) or Anthropic (Claude) |
+| xAI (Grok) | Anthropic (Claude), Google (Gemini), or OpenAI (Codex) |
 
 Swap in the exact models your team uses (for example Claude Opus, Gemini Neon, or Codex Astra, each
 at high effort). What matters is that the reviewer belongs to a different family than every author.
@@ -111,10 +112,12 @@ section and apply it everywhere with `scripts/sync-rule.py`.
      --apply
    ```
 
-   For each existing file that contains the `## Independent reviews` heading, the script saves a
-   timestamped `.bak-*` backup first, replaces only that section, and verifies byte-for-byte that
-   every line outside the section stayed identical. If anything outside the section changed, it
-   restores the backup and exits non-zero.
+   For each existing file that contains the `## Independent reviews` heading, the script first
+   validates every target before writing anything. It resolves symlinks so linked rule files stay
+   linked, refuses to overwrite an existing backup, saves a timestamped `.bak-*` backup first,
+   preserves the file's original line endings, replaces only that section, and proves byte-for-byte
+   that every byte outside the section stayed identical. `--plan` prints the matched heading and a
+   unified diff so you can inspect everything being removed before agreeing.
 
    Files that do not exist yet are skipped so the script never creates folders for tools you do not
    use. Pass `--append-missing` only if you want to add the section to an existing file that does
@@ -139,19 +142,19 @@ If you build on more than one computer (for example a desktop build host and a l
 same script on each machine over SSH and compare the fingerprints:
 
 ```bash
-# 1. Copy your edited rule file to the remote machine (example host: dev-laptop)
-scp ./independent-reviews.md dev-laptop:/tmp/independent-reviews.md
-scp scripts/sync-rule.py dev-laptop:/tmp/sync-rule.py
+# 1. Create a private temporary folder on the remote machine (example host: dev-laptop)
+REMOTE_TMP="$(ssh dev-laptop 'mktemp -d')"
+scp ./independent-reviews.md scripts/sync-rule.py "dev-laptop:${REMOTE_TMP}/"
 
-# 2. Preview on the remote machine before writing
-ssh dev-laptop 'python3 /tmp/sync-rule.py --rule /tmp/independent-reviews.md --plan'
+# 2. Preview matched headings and diffs on the remote machine before writing (-I isolates Python imports)
+ssh dev-laptop "python3 -I '${REMOTE_TMP}/sync-rule.py' --rule '${REMOTE_TMP}/independent-reviews.md' --plan"
 
-# 3. Apply after reviewing the plan, then verify
-ssh dev-laptop 'python3 /tmp/sync-rule.py --rule /tmp/independent-reviews.md --apply'
-ssh dev-laptop 'python3 /tmp/sync-rule.py --rule /tmp/independent-reviews.md --verify'
+# 3. Apply after reviewing the diff, then verify
+ssh dev-laptop "python3 -I '${REMOTE_TMP}/sync-rule.py' --rule '${REMOTE_TMP}/independent-reviews.md' --apply"
+ssh dev-laptop "python3 -I '${REMOTE_TMP}/sync-rule.py' --rule '${REMOTE_TMP}/independent-reviews.md' --verify"
 
-# 4. Clean up the temporary copies
-ssh dev-laptop 'rm -f /tmp/independent-reviews.md /tmp/sync-rule.py'
+# 4. Clean up the private temporary folder
+ssh dev-laptop "rm -rf '${REMOTE_TMP}'"
 ```
 
 Compare the fingerprint printed on each machine. Every machine and every tool file must show the
@@ -203,13 +206,21 @@ code review.
 1. Copy `references/families.example.json` into your repo (for example `.github/review-families.json`)
    and adjust the family patterns, harness mappings, and ignored bot names for your team.
 2. Copy `scripts/check-review-family.mjs` into your repo (for example `scripts/check-review-family.mjs`).
-3. Run it locally against a PR's commits and body:
+3. Run it locally against a PR's commits, head commit SHA, and body:
 
    ```bash
-   gh api repos/OWNER/REPO/pulls/123/commits --paginate \
-     --jq '.[] | {message: .commit.message, parents: (.parents | length)} | @json' \
-     | PR_BODY="$(gh pr view 123 --json body --jq .body)" \
-       node scripts/check-review-family.mjs --config .github/review-families.json
+   PR_META="$(gh api repos/OWNER/REPO/pulls/123)"
+   HEAD_SHA="$(jq -r '.head.sha' <<< "${PR_META}")"
+   EXPECTED_COMMITS="$(jq -r '.commits' <<< "${PR_META}")"
+   PR_BODY="$(jq -r '.body // ""' <<< "${PR_META}")"
+   COMMITS_NDJSON="$(
+     gh api repos/OWNER/REPO/pulls/123/commits --paginate \
+       --jq '.[] | {message: .commit.message, parents: (.parents | length)} | @json'
+   )"
+   PR_BODY="${PR_BODY}" node scripts/check-review-family.mjs \
+     --config .github/review-families.json \
+     --head-sha "${HEAD_SHA}" \
+     --expected-commits "${EXPECTED_COMMITS}" <<< "${COMMITS_NDJSON}"
    ```
 
 4. Wire it into GitHub Actions using `references/github-action-example.yml`. Always load the family
@@ -219,14 +230,24 @@ code review.
 What the gate blocks by default:
 
 - Missing or malformed `Co-Authored-By: Name <email>` trailers on any non-merge commit.
+- Partial commit lists (when the received commit count does not match the PR's commit count).
 - Unknown AI authors not listed in your family config.
 - Automation-only commits where no AI author is named.
-- Same-family reviews (including when a different model runs inside the author's harness, if that
-  harness is mapped in `harness_family`).
+- Stale reviews whose 40-character commit SHA does not match `--head-sha`.
+- Failed, pending, or missing `PASS` outcomes, scores below the minimum (default `7/10`), and
+  malformed review lines.
+- Same-family reviews (including when another model runs inside the author's harness, such as
+  `on Antigravity`, `via Antigravity`, or `(via Antigravity)`).
 - Plan-only reviews masquerading as code reviews, or rows marked `pending`, `skipped`, or unscored.
 - Fake reviewer lines hidden inside Markdown code fences or HTML comments.
-- Expired or incomplete `Outside reviewers out of usage:` fallback lines (valid up to 7 days, must
-  give a real reason for every non-author family, and still requires a scored review row).
+- Self-approval through the out-of-usage fallback (only valid when two or more families wrote
+  commits, refuses the family that finished the work, requires real outage wording dated within 7
+  days for every non-author family, and still requires a passing scored row).
+
+**Know the trust boundary.** Because the PR author writes both the commit trailers and the PR
+description, this gate checks an explicit attestation rather than proving that an external reviewer
+actually ran. For public or high-trust repositories, pair it with a maintainer review comment (as
+described in `SECURITY.md`) and required branch protection checks.
 
 ---
 

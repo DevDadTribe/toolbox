@@ -37,13 +37,23 @@ jobs:
           node-version: 22
 
       - name: Check commit authors against PR reviewers
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           REPO: ${{ github.repository }}
         run: |
-          PR_BODY="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq '.body // ""')"
+          set -euo pipefail
+          PR_META="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}")"
+          PR_BODY="$(jq -r '.body // ""' <<< "${PR_META}")"
+          EXPECTED_COMMITS="$(jq -r '.commits' <<< "${PR_META}")"
+          COMMITS_NDJSON="$(
+            gh api "repos/${REPO}/pulls/${PR_NUMBER}/commits" --paginate \
+              --jq '.[] | {message: .commit.message, parents: (.parents | length)} | @json'
+          )"
           export PR_BODY
-          gh api "repos/${REPO}/pulls/${PR_NUMBER}/commits" --paginate \
-            --jq '.[] | {message: .commit.message, parents: (.parents | length)} | @json' \
-            | node scripts/check-review-family.mjs --config .github/review-families.json
+          node scripts/check-review-family.mjs \
+            --config .github/review-families.json \
+            --head-sha "${HEAD_SHA}" \
+            --expected-commits "${EXPECTED_COMMITS}" <<< "${COMMITS_NDJSON}"

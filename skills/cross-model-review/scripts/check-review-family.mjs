@@ -3,8 +3,13 @@
  * Dependency-free cross-model review gate.
  *
  * Compares model families from commit Co-Authored-By trailers against named code
- * reviewers in a pull request description. Refuses same-family reviews, unnamed
- * reviewers, missing commit trailers, plan-only reviews, and hidden markdown.
+ * reviewers in a pull request description. Refuses same-family reviews, stale commit
+ * reviews, failed/pending reviews, unnamed reviewers, missing commit trailers,
+ * plan-only reviews, and text hidden in markdown fences or HTML comments.
+ *
+ * Note: because a PR author writes both commit trailers and the PR body, this gate
+ * checks an attestation/claim, not cryptographic proof that a review ran. Pair it
+ * with a maintainer review comment or branch protection for high-trust repositories.
  *
  * Exit codes:
  *   0 = pass
@@ -21,16 +26,23 @@ const DEFAULT_CONFIG_PATH = path.resolve(
   "../references/families.example.json",
 );
 
-const CO_AUTHOR_LINE = /^\s*co-authored-by:(.*)$/gim;
-const FULL_CO_AUTHOR = /^\s*(\S[^<\n]*?)\s*<[^<>\s@]+@[^<>\s]+>\s*$/;
-const SECURITY_REVIEW_LINE = /^ {0,3}(?:[>*_+-][ \t]*)*security\s+review[\s*_]*:\s*(.+)$/im;
-const OUT_OF_USAGE_LINE = /^ {0,3}(?:[*_+`-][ \t]*)*outside\s+reviewers\s+out\s+of\s+usage[\s*_`]*:\s*(.+)$/gim;
-const NOT_COMPLETED = /\b(?:pending|tbd|todo|skipped|unreachable|not\s+run|did\s+not\s+run|no\s+score|cancel+ed|timed\s+out|waiting|fail(?:ed)?)\b/i;
-const SCORE_HEADER = /^(?:first|final|score|start|now|round\s*\d+|r\d+)\b/i;
-const PLAN_ONLY_EXPLICIT = /\bplan[\s-]+only\b|\bonly\s+(?:the\s+)?plan\b|\bno\s+code\b/i;
-const PLAN_CELL = /^plan(?:\s+(?:review|council|round|r\d+|v\d+))?$/i;
-const CODE_DEFERRED = /\b(?:before|prior\s+to|without|no)\s+(?:the\s+)?(?:code|diff|implementation)\b|\b(?:code|diff|implementation)\s+(?:comes\s+)?(?:later|next|pending)\b/gi;
+const MAX_LINE_LEN = 4096;
+const FULL_CO_AUTHOR = /^[ \t]*(\S[^<\n]*?)[ \t]*<[^<>\s@]+@[^<>\s]+>[ \t]*$/;
+const SECURITY_LINE_PREFIX = /^ {0,3}(?:[*_+-][ \t]*)*security[ \t]+review[ \t*_]*:[ \t]*(.+)$/i;
+// Strict documented format: <reviewer>, on <40-char-sha> — <N> finding(s), PASS
+const SECURITY_LINE_STRUCT = /^(.+?)(?:,)?[ \t]+on[ \t]+([0-9a-f]{40})(?:[ \t]*(?:\u2014|\u2013|--|-)[ \t]*|[ \t]+)(\d+)[ \t]+findings?(?:[ \t]*[,;][ \t]*|[ \t]+)(.+)$/i;
+const OUT_OF_USAGE_PREFIX = /^ {0,3}(?:[*_+`-][ \t]*)*outside[ \t]+reviewers[ \t]+out[ \t]+of[ \t]+usage[ \t*_`]*:[ \t]*(.+)$/i;
+const NOT_COMPLETED = /\b(?:pending|tbd|todo|skipped|unreachable|not[ \t]+run|did[ \t]+not[ \t]+run|no[ \t]+score|cancel+ed|timed[ \t]+out|waiting|fail(?:ed)?|blocked|unavailable|none|not[ \t]+reviewed|no[ \t]+review)\b/i;
+const PASS_VERDICT = /\bpass(?:ed)?\b/i;
+const SCORE_HEADER = /^(?:first|final|score|start|now|round[ \t]*\d+|r\d+)\b/i;
+const SCORE_VALUE = /^(10(?:\.0)?|[1-9](?:\.\d)?)\/10$/;
+const PLAN_ONLY_EXPLICIT = /\bplan[\s-]+only\b|\bonly[ \t]+(?:the[ \t]+)?plan\b|\bno[ \t]+code\b/i;
+const PLAN_CELL = /^plan(?:[ \t]+(?:review|council|round|r\d+|v\d+))?$/i;
+const CODE_DEFERRED = /\b(?:before|prior[ \t]+to|without|no)[ \t]+(?:the[ \t]+)?(?:code|diff|implementation)\b|\b(?:code|diff|implementation)[ \t]+(?:comes[ \t]+)?(?:later|next|pending)\b/gi;
+const OUTAGE_WORDING = /\b(?:out[ \t]+of[ \t]+usage|no[ \t]+usage|quota|limit(?:ed)?|exhausted|unavailable|down|disabled|no[ \t]+(?:active[ \t]+)?subscription|not[ \t]+configured|offline|rate[- ]?limit(?:ed)?)\b/i;
+const POSITIVE_USAGE = /\b(?:has[ \t]+usage|available|working|ready)\b/i;
 const FALLBACK_MAX_DAYS = 7;
+const DEFAULT_MIN_SCORE = 7;
 const MS_PER_DAY = 86_400_000;
 
 export function compileConfig(rawConfig) {
@@ -55,7 +67,8 @@ export function compileConfig(rawConfig) {
   const ignored = new Set(
     (rawConfig.ignore_authors || []).map((name) => String(name).toLowerCase().replace(/\[bot\]$/, "").trim()),
   );
-  return { families, harnessEntries, ignored };
+  const minScore = Number.isFinite(Number(rawConfig.min_score)) ? Number(rawConfig.min_score) : DEFAULT_MIN_SCORE;
+  return { families, harnessEntries, ignored, minScore };
 }
 
 export function detectFamilies(text, compiled) {
@@ -97,9 +110,10 @@ export function stripHiddenMarkdown(markdown) {
       }
     }
 
-    const open = content.match(/^ {0,3}(`{3,}|~{3,})/);
+    const open = content.match(/^ {0,3}(?:(`{3,})[^`]*$|(~{3,}).*$)/);
     if (open) {
-      activeFence = { char: open[1][0], length: open[1].length, depth: quoteDepth };
+      const mark = open[1] || open[2];
+      activeFence = { char: mark[0], length: mark.length, depth: quoteDepth };
       continue;
     }
 
@@ -119,75 +133,85 @@ function preserveHarnessNotes(text, compiled) {
     value = value.replace(/\(([^()]*)\)/g, (_, inner) => keepHarness(inner));
   }
   value = value.replace(/\((.*)$/, (_, inner) => keepHarness(inner));
-  return value.replace(/\)/g, " ").replace(/\s+/g, " ").trim();
+  return value.replace(/\)/g, " ").replace(/[ \t]+/g, " ").trim();
 }
 
 function isPlanOnly(text) {
   const cleaned = String(text || "")
-    .replace(/\s+/g, " ")
-    .replace(/\bimplementation\s+plan\b/gi, "plan")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\bimplementation[ \t]+plan\b/gi, "plan")
     .replace(CODE_DEFERRED, " ");
   if (!/\bplan\b/i.test(cleaned)) return false;
   return PLAN_ONLY_EXPLICIT.test(cleaned) || !/\b(?:code|diff|build|built|implementation)\b/i.test(cleaned);
 }
 
-function dropPlanTaggedNames(text) {
-  let result = "";
-  let currentNameStart = 0;
-  for (const token of String(text || "").split(/(\([^()]*\)|[,;+&/\u2013\u2014]|\band\b)/i)) {
-    if (/^\([^()]*\)$/.test(token)) {
-      if (isPlanOnly(token)) {
-        result = `${result.slice(0, currentNameStart)} `;
-      } else {
-        result += token;
-      }
-    } else {
-      result += token;
-      if (/^(?:[,;+&/\u2013\u2014]|and)$/i.test(token)) {
-        currentNameStart = result.length;
-      }
+function extractSecurityLineReviewers(visibleBody, compiled, headSha) {
+  const code = [];
+  const planOnly = [];
+  const rejected = [];
+
+  for (const rawLine of visibleBody.split(/\r?\n/)) {
+    if (rawLine.length > MAX_LINE_LEN) continue;
+    const prefixMatch = rawLine.match(SECURITY_LINE_PREFIX);
+    if (!prefixMatch) continue;
+
+    const clean = prefixMatch[1].replace(/[`*_]/g, "").replace(/[ \t]+/g, " ").trim();
+    const struct = clean.match(SECURITY_LINE_STRUCT);
+    if (!struct) {
+      rejected.push("Security review line must match 'Security review: <Model>, on <40-char-sha> — <n> findings, PASS'");
+      continue;
     }
-  }
-  return result;
-}
 
-function extractSecurityLineReviewers(visibleBody, compiled) {
-  const match = visibleBody.match(SECURITY_REVIEW_LINE);
-  if (!match) return { code: [], planOnly: [] };
+    const reviewerRaw = struct[1].trim();
+    const reviewedSha = struct[2].toLowerCase();
+    const outcome = struct[4].trim();
 
-  const rawLine = match[1].replace(/[`*_]/g, "").replace(/\s+/g, " ").trim();
-  const cutHead = (value) =>
-    value.split(/\s+(?:on|at)\s+|\s[\u2014\u2013]\s|\s--\s|\[|\b[0-9a-f]{7,40}\b|https?:\/\//i)[0];
+    if (headSha && reviewedSha !== headSha.toLowerCase()) {
+      rejected.push(`Security review covers commit ${reviewedSha.slice(0, 10)}, not PR head ${headSha.slice(0, 10)}`);
+      continue;
+    }
 
-  const candidateRaw = dropPlanTaggedNames(rawLine);
-  const headForStatus = cutHead(candidateRaw);
-  if (NOT_COMPLETED.test(headForStatus)) return { code: [], planOnly: [] };
+    if (NOT_COMPLETED.test(reviewerRaw) || NOT_COMPLETED.test(outcome) || !PASS_VERDICT.test(outcome)) {
+      rejected.push(`Security review outcome is not a passing code review ('${outcome}')`);
+      continue;
+    }
 
-  const splitNames = (value) =>
-    cutHead(preserveHarnessNotes(value, compiled))
-      .split(/\s*(?:\+|,|;|&|\band\b|\/)\s*/i)
+    if (isPlanOnly(reviewerRaw) || isPlanOnly(outcome)) {
+      const planName = preserveHarnessNotes(reviewerRaw, compiled);
+      if (planName && detectFamilies(planName, compiled).size > 0) planOnly.push(planName);
+      continue;
+    }
+
+    // Check the entire reviewer segment (inside AND outside parens) for harness words so
+    // forms like "Claude Opus on Antigravity" or "Claude Opus — via Antigravity" are caught.
+    const harnessWords = compiled.harnessEntries.filter((h) => h.regex.test(reviewerRaw)).map((h) => h.word);
+    const cleanedReviewer = preserveHarnessNotes(reviewerRaw, compiled);
+    const parts = cleanedReviewer
+      .split(/[ \t]*(?:\+|,|;|&|\band\b|\/)[ \t]*/i)
       .map((item) => item.trim())
       .filter(Boolean);
 
-  const allParts = splitNames(rawLine);
-  const codeParts = splitNames(candidateRaw);
-  if (codeParts.some((part) => isPlanOnly(part) && detectFamilies(part, compiled).size === 0)) {
-    return { code: [], planOnly: allParts.filter((p) => detectFamilies(p, compiled).size > 0) };
+    for (const part of parts) {
+      const withHarness = harnessWords.length ? `${part} ${harnessWords.join(" ")}` : part;
+      code.push({ name: part, detectText: withHarness, sha: reviewedSha });
+    }
   }
-
-  const code = codeParts.filter((part) => !isPlanOnly(part));
-  const planOnly = allParts.filter((part) => detectFamilies(part, compiled).size > 0 && !code.includes(part));
-  return { code, planOnly };
+  return { code, planOnly, rejected };
 }
 
-function extractSectionTables(visibleBody, headingTitle, compiled) {
+function parseScoreNumber(cell) {
+  const match = String(cell || "").trim().match(SCORE_VALUE);
+  return match ? Number(match[1]) : null;
+}
+
+function extractSectionTables(visibleBody, headingTitle, compiled, minScore) {
   const lines = visibleBody.split(/\r?\n/);
-  const headingRegex = new RegExp(`^#{1,6}\\s*${headingTitle}\\b`, "i");
-  const start = lines.findIndex((line) => headingRegex.test(line.trim()));
+  const headingRegex = new RegExp(`^#{1,6}[ \\t]+${headingTitle}\\b`, "i");
+  const start = lines.findIndex((line) => line.length <= MAX_LINE_LEN && headingRegex.test(line.trim()));
   if (start < 0) return { code: [], planOnly: [] };
 
   let end = start + 1;
-  while (end < lines.length && !/^#{1,6}\s/.test(lines[end].trim())) end += 1;
+  while (end < lines.length && !/^#{1,6}[ \t]+/.test(lines[end].trim())) end += 1;
 
   const sectionIsPlan = isPlanOnly(lines[start]);
   const code = [];
@@ -196,6 +220,7 @@ function extractSectionTables(visibleBody, headingTitle, compiled) {
   let scoreCols = [];
 
   for (let i = start + 1; i < end; i += 1) {
+    if (lines[i].length > MAX_LINE_LEN) continue;
     const trimmed = lines[i].trim();
     if (!trimmed.startsWith("|")) {
       modelCol = -1;
@@ -217,25 +242,58 @@ function extractSectionTables(visibleBody, headingTitle, compiled) {
 
     if (scoreCols.length === 0) continue;
     if (cells.some((cell) => NOT_COMPLETED.test(cell))) continue;
-    if (!scoreCols.some((idx) => /\d/.test(cells[idx] || ""))) continue;
 
-    const named = [cells[0], modelCol > 0 ? cells[modelCol] : ""].filter(Boolean).join(" ");
+    const numericScores = scoreCols.map((idx) => parseScoreNumber(cells[idx])).filter((n) => n !== null);
+    if (numericScores.length === 0) continue;
+    const finalScore = numericScores[numericScores.length - 1];
+    if (finalScore < minScore) continue;
+
+    const namedRaw = [cells[0], modelCol > 0 ? cells[modelCol] : ""].filter(Boolean).join(" ");
     const rowIsPlan =
       sectionIsPlan ||
-      isPlanOnly(named) ||
+      isPlanOnly(namedRaw) ||
       cells.slice(1).some((cell) => PLAN_CELL.test(cell) || PLAN_ONLY_EXPLICIT.test(cell));
 
-    const reviewer = preserveHarnessNotes(named, compiled);
+    const harnessWords = compiled.harnessEntries.filter((h) => h.regex.test(namedRaw)).map((h) => h.word);
+    const reviewer = preserveHarnessNotes(namedRaw, compiled);
     if (!reviewer) continue;
-    if (rowIsPlan) planOnly.push(reviewer);
-    else code.push(reviewer);
+
+    if (rowIsPlan) {
+      planOnly.push(reviewer);
+    } else {
+      const detectText = harnessWords.length ? `${reviewer} ${harnessWords.join(" ")}` : reviewer;
+      code.push({ name: reviewer, detectText, score: finalScore });
+    }
   }
   return { code, planOnly };
 }
 
-function checkOutOfUsageFallback(visibleBody, authorFamilies, scoredReviewers, compiled, now) {
-  const matches = [...visibleBody.matchAll(OUT_OF_USAGE_LINE)];
-  if (matches.length === 0) return { ok: false, reason: "" };
+function checkOutOfUsageFallback(
+  visibleBody,
+  authorFamilies,
+  lastCommitFamilies,
+  scoredReviewers,
+  securityCodeReviewers,
+  requireHeadMatch,
+  compiled,
+  now,
+) {
+  const lines = [];
+  for (const rawLine of visibleBody.split(/\r?\n/)) {
+    if (rawLine.length > MAX_LINE_LEN) continue;
+    if (/^[ \t]*>/.test(rawLine)) continue;
+    const match = rawLine.match(OUT_OF_USAGE_PREFIX);
+    if (match) lines.push(match[1]);
+  }
+  if (lines.length === 0) return { ok: false, reason: "" };
+
+  // Only valid when 2+ model families authored commits on the branch (chat switched mid-task).
+  if (authorFamilies.size < 2) {
+    return {
+      ok: false,
+      reason: "out-of-usage fallback applies only when two or more model families wrote commits on the branch",
+    };
+  }
 
   const evaluateLine = (rawValue) => {
     const value = rawValue.replace(/[*_`]/g, "").trim();
@@ -253,11 +311,11 @@ function checkOutOfUsageFallback(visibleBody, authorFamilies, scoredReviewers, c
     const explained = new Set();
     const body = value.replace(/^\(?[\d-]+\)?[\s:,.\u2013\u2014-]*/, "");
     for (const segment of body.split(";")) {
-      const trimmed = segment.trim().replace(/^and\s+/i, "");
+      const trimmed = segment.trim().replace(/^and[ \t]+/i, "");
       if (!trimmed || /[<>]/.test(trimmed)) continue;
-      const [first = "", ...rest] = trimmed.split(/\s+/);
-      const hasReasonWord = rest.some((word) => detectFamilies(word, compiled).size === 0 && /[A-Za-z]{3,}/.test(word));
-      if (!hasReasonWord) continue;
+      const [first = "", ...rest] = trimmed.split(/[ \t]+/);
+      const reasonText = rest.join(" ");
+      if (!OUTAGE_WORDING.test(reasonText) || POSITIVE_USAGE.test(reasonText)) continue;
       for (const fam of detectFamilies(first, compiled)) explained.add(fam);
     }
 
@@ -265,15 +323,15 @@ function checkOutOfUsageFallback(visibleBody, authorFamilies, scoredReviewers, c
       .map((f) => f.name)
       .filter((fam) => !authorFamilies.has(fam) && !explained.has(fam));
     if (missing.length > 0) {
-      return `out-of-usage line is missing a reason for: ${missing.join(", ")}`;
+      return `out-of-usage line is missing a valid outage reason for: ${missing.join(", ")}`;
     }
     return "";
   };
 
   let lastError = "";
   let lineOk = false;
-  for (const m of matches) {
-    const err = evaluateLine(m[1]);
+  for (const rawValue of lines) {
+    const err = evaluateLine(rawValue);
     if (!err) {
       lineOk = true;
       break;
@@ -282,14 +340,26 @@ function checkOutOfUsageFallback(visibleBody, authorFamilies, scoredReviewers, c
   }
   if (!lineOk) return { ok: false, reason: lastError };
 
-  const scored = scoredReviewers.find((reviewer) => detectFamilies(reviewer, compiled).size > 0);
-  if (!scored) {
+  // Fallback reviewer must be scored AND must not belong to the family that finished the work.
+  // When headSha is enforced, the fallback reviewer's family must also appear on the headSha Security review line.
+  const headSecurityFamilies = new Set();
+  for (const item of securityCodeReviewers) {
+    for (const fam of detectFamilies(item.detectText, compiled)) headSecurityFamilies.add(fam);
+  }
+  const eligible = scoredReviewers.find((item) => {
+    const fams = detectFamilies(item.detectText, compiled);
+    if (fams.size === 0) return false;
+    if (![...fams].every((fam) => !lastCommitFamilies.has(fam))) return false;
+    if (requireHeadMatch && ![...fams].every((fam) => headSecurityFamilies.has(fam))) return false;
+    return true;
+  });
+  if (!eligible) {
     return {
       ok: false,
-      reason: "out-of-usage fallback still requires a scored row in '## Review score' naming the reviewer model",
+      reason: `out-of-usage fallback requires a passing scored row by a model other than the finishing family (${[...lastCommitFamilies].join("+")})`,
     };
   }
-  return { ok: true, reviewer: scored };
+  return { ok: true, reviewer: eligible.name };
 }
 
 export function parseCommitsInput(rawText) {
@@ -317,15 +387,45 @@ export function parseCommitsInput(rawText) {
     .map((line) => normalizeEntry(JSON.parse(line)));
 }
 
-export function evaluateReview({ commits, prBody, config, now = new Date() }) {
+export function evaluateReview({
+  commits,
+  prBody,
+  config,
+  headSha = null,
+  expectedCommits = null,
+  minScore = null,
+  now = new Date(),
+}) {
   const compiled = compileConfig(config);
+  const effectiveMinScore = Number.isFinite(Number(minScore)) && minScore !== null ? Number(minScore) : compiled.minScore;
+
+  if (headSha !== null && !/^[0-9a-f]{40}$/i.test(String(headSha))) {
+    throw new Error(`headSha must be a 40-character hex commit SHA, got: ${headSha}`);
+  }
+
   const commitList = (Array.isArray(commits) ? commits : [commits]).map((entry) =>
     typeof entry === "string"
       ? { message: entry, parents: 1 }
       : { message: String(entry?.message ?? entry?.m ?? ""), parents: Number(entry?.parents ?? entry?.p ?? 1) },
   );
 
+  if (expectedCommits !== null && expectedCommits !== undefined) {
+    const expected = Number(expectedCommits);
+    if (!Number.isInteger(expected) || expected < 1) {
+      throw new Error(`expectedCommits must be a positive integer, got: ${expectedCommits}`);
+    }
+    if (commitList.length !== expected) {
+      return {
+        ok: false,
+        reason: `REFUSED: received ${commitList.length} commit(s) but PR reports ${expected} commit(s) (partial API fetch or >250 commit pagination limit).`,
+        authorFamilies: [],
+        reviewers: [],
+      };
+    }
+  }
+
   const authorFamilies = new Set();
+  let lastCommitFamilies = new Set();
   const authorNames = [];
   const malformed = [];
   const unknown = [];
@@ -336,15 +436,21 @@ export function evaluateReview({ commits, prBody, config, now = new Date() }) {
   for (const commit of commitList) {
     if (commit.parents > 1) continue;
     nonMergeCount += 1;
-    const subject = commit.message.split(/\r?\n/, 1)[0].slice(0, 80) || "(empty commit message)";
+    const lines = commit.message.split(/\r?\n/);
+    const subject = (lines[0] || "").slice(0, 80) || "(empty commit message)";
     const commitFamilies = new Set();
     let sawIgnored = false;
     let sawUnknown = false;
 
-    for (const match of commit.message.matchAll(CO_AUTHOR_LINE)) {
-      const full = FULL_CO_AUTHOR.exec(match[1]);
+    // Linear line-by-line scan prevents catastrophic regex backtracking on very large commit messages.
+    for (const line of lines) {
+      if (line.length > MAX_LINE_LEN) continue;
+      const trimmedLeft = line.trimStart();
+      if (!/^co-authored-by:/i.test(trimmedLeft)) continue;
+      const payload = trimmedLeft.slice("co-authored-by:".length);
+      const full = FULL_CO_AUTHOR.exec(payload);
       if (!full) {
-        malformed.push(match[0].trim());
+        malformed.push(trimmedLeft.trim());
         continue;
       }
       const name = full[1].trim();
@@ -366,7 +472,9 @@ export function evaluateReview({ commits, prBody, config, now = new Date() }) {
       }
     }
 
-    if (commitFamilies.size === 0 && !sawUnknown) {
+    if (commitFamilies.size > 0) {
+      lastCommitFamilies = commitFamilies;
+    } else if (!sawUnknown) {
       if (sawIgnored) onlyIgnored.push(subject);
       else missingAuthor.push(subject);
     }
@@ -407,17 +515,31 @@ export function evaluateReview({ commits, prBody, config, now = new Date() }) {
   }
 
   const visibleBody = stripHiddenMarkdown(prBody);
-  const security = extractSecurityLineReviewers(visibleBody, compiled);
-  const scoreTable = extractSectionTables(visibleBody, "review score", compiled);
-  const councilTable = extractSectionTables(visibleBody, "council review", compiled);
+  const security = extractSecurityLineReviewers(visibleBody, compiled, headSha);
+  const scoreTable = extractSectionTables(visibleBody, "review score", compiled, effectiveMinScore);
+  const councilTable = extractSectionTables(visibleBody, "council review", compiled, effectiveMinScore);
 
-  const codeReviewers = [...security.code, ...scoreTable.code, ...councilTable.code];
   const scoredReviewers = [...scoreTable.code, ...councilTable.code];
   const planOnlyReviewers = [...security.planOnly, ...scoreTable.planOnly, ...councilTable.planOnly];
 
-  const resolved = codeReviewers.map((name) => ({
-    name,
-    families: [...detectFamilies(name, compiled)],
+  // When headSha is enforced, the PR must include a passing Security review line matching headSha
+  // so pushing new commits after a review never reuses an old review.
+  if (headSha && security.code.length === 0) {
+    const reasonDetail = security.rejected.length
+      ? security.rejected.join("; ")
+      : `no passing 'Security review: <Model>, on ${headSha} — <n> findings, PASS' line found`;
+    return {
+      ok: false,
+      reason: `REFUSED: ${reasonDetail}.`,
+      authorFamilies: [...authorFamilies],
+      reviewers: [],
+    };
+  }
+
+  const primaryPool = headSha ? security.code : [...security.code, ...scoredReviewers];
+  const resolved = primaryPool.map((item) => ({
+    name: item.name,
+    families: [...detectFamilies(item.detectText, compiled)],
   }));
 
   const independent = resolved.find(
@@ -432,11 +554,20 @@ export function evaluateReview({ commits, prBody, config, now = new Date() }) {
     };
   }
 
-  const fallback = checkOutOfUsageFallback(visibleBody, authorFamilies, scoredReviewers, compiled, now);
+  const fallback = checkOutOfUsageFallback(
+    visibleBody,
+    authorFamilies,
+    lastCommitFamilies,
+    scoredReviewers,
+    security.code,
+    Boolean(headSha),
+    compiled,
+    now,
+  );
   if (fallback.ok) {
     return {
       ok: true,
-      reason: `PASS (out-of-usage fallback): authored by ${[...authorFamilies].join("+")}; scored reviewer: ${fallback.reviewer}.`,
+      reason: `PASS (out-of-usage fallback): authored by ${[...authorFamilies].join("+")}; non-finishing reviewer: ${fallback.reviewer}.`,
       authorFamilies: [...authorFamilies],
       reviewers: resolved,
     };
@@ -448,11 +579,12 @@ export function evaluateReview({ commits, prBody, config, now = new Date() }) {
   const planNote = planOnlyReviewers.length
     ? ` Ignored plan-only review(s): ${planOnlyReviewers.join("; ")}.`
     : "";
+  const rejectedNote = security.rejected.length ? ` Rejected review line(s): ${security.rejected.join("; ")}.` : "";
   const fallbackNote = fallback.reason ? ` Fallback rejected: ${fallback.reason}.` : "";
 
   return {
     ok: false,
-    reason: `REFUSED: no independent cross-family code reviewer found for author family (${[...authorFamilies].join("+")}). Authors: ${authorNames.join(", ")}. Reviewers: ${listed}.${planNote}${fallbackNote}`,
+    reason: `REFUSED: no independent cross-family code reviewer found for author family (${[...authorFamilies].join("+")}). Authors: ${authorNames.join(", ")}. Reviewers: ${listed}.${planNote}${rejectedNote}${fallbackNote}`,
     authorFamilies: [...authorFamilies],
     reviewers: resolved,
   };
@@ -463,6 +595,9 @@ function parseCliArgs(argv) {
     configPath: null,
     commitsPath: null,
     prBodyPath: null,
+    headSha: process.env.HEAD_SHA || null,
+    expectedCommits: process.env.EXPECTED_COMMITS || null,
+    minScore: null,
     now: null,
     asJson: false,
   };
@@ -471,11 +606,14 @@ function parseCliArgs(argv) {
     if (flag === "--config") args.configPath = argv[++i];
     else if (flag === "--commits") args.commitsPath = argv[++i];
     else if (flag === "--pr-body") args.prBodyPath = argv[++i];
+    else if (flag === "--head-sha") args.headSha = argv[++i];
+    else if (flag === "--expected-commits") args.expectedCommits = argv[++i];
+    else if (flag === "--min-score") args.minScore = Number(argv[++i]);
     else if (flag === "--now") args.now = argv[++i];
     else if (flag === "--json") args.asJson = true;
     else if (flag === "--help" || flag === "-h") {
       console.log(
-        "Usage: node check-review-family.mjs [--config <families.json>] [--commits <file>] [--pr-body <file>] [--now YYYY-MM-DD] [--json]",
+        "Usage: node check-review-family.mjs [--config <families.json>] [--commits <file>] [--pr-body <file>] [--head-sha <40-sha>] [--expected-commits <n>] [--min-score <n>] [--now YYYY-MM-DD] [--json]",
       );
       process.exit(0);
     } else {
@@ -516,7 +654,15 @@ if (isCli) {
       process.exit(2);
     }
 
-    const verdict = evaluateReview({ commits, prBody, config, now });
+    const verdict = evaluateReview({
+      commits,
+      prBody,
+      config,
+      headSha: args.headSha,
+      expectedCommits: args.expectedCommits !== null ? Number(args.expectedCommits) : null,
+      minScore: args.minScore,
+      now,
+    });
     if (args.asJson) {
       console.log(JSON.stringify(verdict, null, 2));
     } else {
